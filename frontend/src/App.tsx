@@ -2,9 +2,11 @@ import { SourceEditor } from './components/SourceEditor'
 import { QuizPanel } from './components/QuizPanel'
 import { Icon } from './components/Icon'
 import { useQuizStore } from './store/quizStore'
+import { LessonPanel } from './components/LessonPanel'
 
 export default function App() {
-  const { error, clearError } = useQuizStore()
+  const { error, clearError, learningMode, setLearningMode, lessonError, clearLessonError, lessonView } = useQuizStore()
+  const displayedError = lessonError || error
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">Skip to learning workspace</a>
     <header className="site-header">
@@ -20,8 +22,12 @@ export default function App() {
         <div className="hero-note"><span className="note-line" /><Icon name="book" /><p>Don’t just collect knowledge.<br /><span>Make it yours.</span></p></div>
       </section>
       <div className="journey" aria-label="How it works"><span><b>01</b> Bring your curiosity</span><span className="journey-line" /><span><b>02</b> Challenge your understanding</span><span className="journey-line" /><span><b>03</b> Learn from the answer</span></div>
-      {error && <div className="error-banner" role="alert"><div><strong>Let’s try that again.</strong><p>{error}</p></div><button type="button" onClick={clearError} aria-label="Dismiss error">×</button></div>}
-      <div id="workspace" className="workspace"><SourceEditor /><QuizPanel /></div>
+      <div className="learning-modes" role="group" aria-label="Choose your learning mode">
+        <button type="button" aria-pressed={learningMode === 'quiz'} onClick={() => setLearningMode('quiz')}><Icon name="spark" />Quiz practice<span>5–20 questions</span></button>
+        <button type="button" aria-pressed={learningMode === 'lesson'} onClick={() => setLearningMode('lesson')}><Icon name="book" />Learn with a tutor<span>Personalized lesson + quiz</span></button>
+      </div>
+      {displayedError && <div className="error-banner" role="alert"><div><strong>Let’s try that again.</strong><p>{displayedError}</p></div><button type="button" onClick={lessonError ? clearLessonError : clearError} aria-label="Dismiss error">×</button></div>}
+      <div id="workspace" className="workspace"><SourceEditor />{learningMode === 'lesson' && lessonView === 'lesson' ? <LessonPanel /> : <QuizPanel />}</div>
       <section className="learning-note"><span className="note-icon"><Icon name="branch" /></span><div><h2>Understanding grows with practice.</h2><p>One focused question helps you move from recognizing an idea to remembering it.</p></div><span className="note-label">READ. RECALL. REPEAT.</span></section>
     </main>
     <footer><span>Text to Skill Tree <span className="footer-divider">/</span> Plant an idea. Grow your understanding.</span><span>AI-generated questions · Verify with your source</span></footer>

@@ -27,6 +27,10 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
         # Never echo input values, which may contain private educational content.
+        if any(error["loc"][-1:] == ("persona",) for error in exc.errors()):
+            return error_response(
+                422, "invalid_persona", "Choose The Gen Z Tutor or The Socratic Professor."
+            )
         return error_response(
             422,
             "invalid_request",

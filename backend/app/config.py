@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:5173"
     quiz_ttl_seconds: int = Field(default=1800, ge=1, le=86400)
     quiz_store_capacity: int = Field(default=1000, ge=1, le=10000)
+    lesson_ttl_seconds: int = Field(default=1800, ge=1, le=86400)
+    lesson_store_capacity: int = Field(default=200, ge=1, le=2000)
     provider_timeout_seconds: float = Field(default=20, gt=0, le=60)
     generation_deadline_seconds: float = Field(default=45, gt=0, le=120)
 

@@ -1,4 +1,4 @@
-param([string]$OutputDirectory = 'exports')
+param([string]$OutputDirectory = 'exports', [string]$ArchiveName = 'text-to-skill-tree-phase2.zip')
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -9,7 +9,10 @@ if (-not $exportRoot.StartsWith($projectRoot + [IO.Path]::DirectorySeparatorChar
 New-Item -ItemType Directory -Force -Path $exportRoot | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.IO.Compression
-$archivePath = Join-Path $exportRoot 'text-to-skill-tree-phase1.zip'
+if ([IO.Path]::GetFileName($ArchiveName) -ne $ArchiveName -or $ArchiveName -notlike '*.zip') {
+    throw 'ArchiveName must be a ZIP filename without directory components.'
+}
+$archivePath = Join-Path $exportRoot $ArchiveName
 $ignoredDirectories = @('.git', '.venv', 'node_modules', '__pycache__', '.pytest_cache', '.ruff_cache', '.cache', 'dist', 'coverage', 'exports', '.runtime')
 $sourceFiles = [System.Collections.Generic.List[System.IO.FileInfo]]::new()
 

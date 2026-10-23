@@ -1,4 +1,5 @@
 import type { ApiError, GenerateQuizRequest, QuizResponse, QuizSetResponse, SubmitAnswerRequest, SubmitAnswerResponse } from '../types/quiz'
+import type { GenerateLessonRequest, LessonResponse } from '../types/lesson'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001').replace(/\/$/, '')
 
@@ -75,4 +76,25 @@ export async function submitAnswer(body: SubmitAnswerRequest): Promise<SubmitAns
     throw new ApiRequestError('The server returned an invalid result. Please try again.', 'invalid_response', 502)
   }
   return data as unknown as SubmitAnswerResponse
+}
+
+export async function generateLesson(body: GenerateLessonRequest): Promise<LessonResponse> {
+  const data = await request('/api/lessons/generate', body)
+  if (!isRecord(data) || typeof data.lesson_id !== 'string' || data.persona !== body.persona
+    || typeof data.title !== 'string' || !data.title.trim()
+    || typeof data.explanation !== 'string' || data.explanation.trim().length < 80
+    || !Array.isArray(data.key_points) || data.key_points.length < 3 || data.key_points.length > 5
+    || !data.key_points.every((point: unknown) => typeof point === 'string' && !!point.trim())
+    || typeof data.example !== 'string' || data.example.trim().length < 20) {
+    throw new ApiRequestError('The server returned an invalid lesson. Please try again.', 'invalid_response', 502)
+  }
+  return data as unknown as LessonResponse
+}
+
+export async function generateLessonQuiz(lessonId: string): Promise<QuizResponse> {
+  const data = await request(`/api/lessons/${encodeURIComponent(lessonId)}/quiz`, {})
+  if (!isQuestion(data)) {
+    throw new ApiRequestError('The server returned an invalid quiz. Please try again.', 'invalid_response', 502)
+  }
+  return data
 }

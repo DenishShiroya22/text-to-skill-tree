@@ -53,6 +53,7 @@ async def test_real_instructor_and_sdk_validate_quiz(sample_batch):
         requests.append(body)
         assert body["model"] == "openai/gpt-oss-20b"
         assert body["temperature"] == 0.2
+        assert body["reasoning_effort"] == "low"
         assert body["response_format"]["type"] == "json_object"
         assert SOURCE in str(body["messages"])
         return httpx.Response(200, json=completion(sample_batch.model_dump_json()))

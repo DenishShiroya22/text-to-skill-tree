@@ -1,182 +1,164 @@
-# Phase 1 implementation handoff
+# Phase 2 engineering handoff
 
-All source files are written locally in `E:\game` for manual review and publication to `https://github.com/DenishShiroya22/text-to-skill-tree`. Read-only access confirmed a private repository with an existing one-line README on `main`. The local folder was empty and was not initialized as a Git repository. No commits, pushes, pull requests, issues, releases, settings changes, or global Git configuration changes were made.
+Phase 2 extends the existing implementation in `E:\game`. The baseline was a clean `main` working tree at `4a439000ecc774e89cf5ce7aa6cb132c6f626826` (the user's question-count commit). Phase 1 was not rebuilt. Its 5–20-question practice UI/API and all existing tests are retained.
 
-## Implementation and architecture
+## Implementation
 
-The React/TypeScript/Vite/Tailwind interface and Zustand store implement text entry, a 5–20 question selector (default 5), batch generation, per-question selection/grading, previous/next navigation, progress, final score, and another quiz using retained source text and count. The Fetch service handles network failures, deadlines, structured API errors, and malformed or incorrectly sized batches.
+Two predefined backend personas drive system instructions: `gen_z_tutor` and `socratic_professor`. Each has an immutable ID, display name, description, system instructions, and tone rules. The frontend offers the matching choices in **Learn with a tutor**; **Quiz practice** remains the default and retains the earlier flow.
 
-FastAPI validates source text and an integer question count from 5 through 20. It calls Groq through Instructor with an exact-length Pydantic batch model containing `QuizSchema` items, rejects normalized duplicate questions, and returns a `questions` array. Every question has four shuffled opaque option IDs and its own `quiz_id`. A bounded store retains correctness/timestamps and inserts the whole batch atomically. Grading is independent per question; the first answer is final, identical retries are idempotent, and changed answers return 409.
+`POST /api/lessons/generate` validates educational text and persona, invokes Instructor with `LessonSchema`, rejects insufficient source, and stores temporary context. Responses contain a lesson ID, persona, title, explanation, 3–5 takeaways, and example. `POST /api/lessons/{lesson_id}/quiz` retrieves that context and invokes Instructor with `QuizSchema` for one question grounded in the generated lesson. The existing shuffled opaque-ID construction and `/api/quiz/submit` verification are reused.
 
-The real SDK and Instructor parser are exercised through a simulated HTTP transport. Normal application execution has no fake provider mode or fallback quiz.
+The provider service shares configuration, bounded retries/timeouts and safe error translation. Application-controlled Instructor validation context enforces direct learner address for Gen Z and a guiding question followed by explanation for Socratic teaching; failures use bounded retries. Source content remains separate from trusted application/persona instructions. Generated strings are rendered as React text. Source/persona changes, lesson regeneration, or leaving the flow invalidate dependent state. Request epochs guard lesson, quiz and grading responses against stale updates. Returning to an existing lesson quiz uses cached state without another API call.
 
 ## Executed verification
 
-| Check | Command / method | Result |
-| --- | --- | --- |
-| Backend tests | `uv run --frozen pytest -q` from `backend` | 75 passed; external provider HTTP is simulated |
-| Python lint | `ruff check app tests` | Passed |
-| Python formatting | `ruff format --check app tests` | Passed |
-| Dependency lock | `uv lock --check --offline` | Passed |
-| Frozen Python install | `uv sync --frozen --offline` | Passed |
-| Frontend tests | `npm test` | 25 passed across 3 files |
-| TypeScript | `npm run typecheck` | Passed |
-| ESLint | `npm run lint` | Passed |
-| Production build | `npm run build` | Passed with Vite 8.3.5 |
-| Frozen npm install | `npm ci` | Passed |
-| Dependency audit | npm install audit / `npm audit` | 0 reported frontend vulnerabilities |
-| CI configuration | YAML parsing plus trigger/permission/job-shape validation | Passed; action references checked against upstream documentation |
-| Backend HTTP smoke | Uvicorn on `127.0.0.1:8001` | Health returned 200; generation returned the expected 503 configuration error |
-| Browser integration | React → local FastAPI → Instructor/Groq → grading | Live batch of 20 questions generated; first answer graded and navigation to question 2 verified at `http://127.0.0.1:5173` |
-| Responsive inspection | Desktop, 768px tablet, 390px and 320px mobile | Layout inspected; minimum-width overflow corrected and rechecked |
-| Source review | Credential-pattern and unwanted attribution scan | No matching credentials or unwanted attribution in project artifacts |
-| Source export | ZIP integrity, inventory comparison, per-file SHA-256 verification | 54 source files plus manifest; verified |
+| Check | Actual result |
+| --- | --- |
+| `uv run --frozen pytest -q` | 120 passed, including all 75 prior backend tests |
+| `ruff check app tests` | Passed |
+| `ruff format --check app tests` | Passed |
+| `npm test` | 45 passed, including all 25 prior frontend tests |
+| `npm run typecheck` | Passed |
+| `npm run lint` | Passed |
+| `npm run build` | Passed |
+| `git diff --check` | Passed |
+| Responsive browser review | Desktop and 320px mobile; no horizontal overflow |
+| CI configuration | YAML and job structure validated; all original check steps retained |
+| Provider integration tests | Actual SDK + Instructor parser over simulated HTTP; no paid inference |
+| Live browser checks | Both personas generated lessons and single lesson-grounded questions; correct/incorrect grading and returning to a lesson verified |
 
-Local versions: Python 3.13.7, uv 0.13.4, Node 24.11.0, FastAPI 0.161.1, Instructor 1.17.0, Groq SDK 0.37.1, Pydantic 2.14.1, Vite 8.3.5, Vitest 5.0.5, ESLint 10.13.0. Exact direct and transitive versions are in the lockfiles.
+Live smoke tests used only a public photosynthesis example and the securely configured backend key, never exposed in output. The Socratic explanation begins with a guiding question and explains the reasoning; the Gen Z prompt uses direct conversational language and relatable analogies. Grounding rules were tightened after reviewing live content. GPT-OSS uses its supported low reasoning effort and a larger lesson output budget after a live JSON validation failure; provider failures remain explicit errors and are never replaced with fabricated content. These checks do not guarantee that every future generated statement is correct.
 
-Windows asyncio tests require local socket-pair creation. The sandbox blocked that operation, so backend tests were executed outside that restriction. Tests still used simulated provider HTTP and no API key.
+No dependencies were added. Existing lockfiles are unchanged. CI's existing jobs discover all new tests; only its display name was updated. Remote CI is a separate result reported after any permitted push.
 
-## Complete new-file inventory
+## Local execution
 
-The local folder was empty before implementation; every local file below was created. The new README replaces the remote's original one-line README when applied to a clone. Empty `__init__.py` files establish Python packages.
+Backend terminal (preserve the existing configured environment file):
+
+```powershell
+cd E:\game\backend
+uv sync --frozen --python 3.13
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Set your own GROQ_API_KEY if not already configured.
+uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1
+```
+
+Frontend terminal:
+
+```powershell
+cd E:\game\frontend
+npm ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm run dev
+```
+
+Open `http://localhost:5173` or `http://127.0.0.1:5173`. Select **Learn with a tutor** for Phase 2. The backend and frontend remain on ports 8001 and 5173 respectively. New optional settings are `LESSON_TTL_SECONDS=1800` and `LESSON_STORE_CAPACITY=200`; existing Phase 1 environment files need no changes. Restart the backend if editing its environment.
+
+## Files and source export
+
+The complete current project inventory follows, including new Phase 2 files. Empty `__init__.py` files establish Python packages. Generated dependencies, caches, runtime data, builds, exports, real environment files and Git metadata are excluded.
 
 ```text
-.gitignore
 .github/workflows/ci.yml
+.gitignore
 HANDOFF.md
 LICENSE
 README.md
-scripts/export-source.ps1
 backend/.env.example
-backend/pyproject.toml
-backend/uv.lock
 backend/app/__init__.py
-backend/app/config.py
-backend/app/errors.py
-backend/app/main.py
 backend/app/api/__init__.py
 backend/app/api/routes/__init__.py
 backend/app/api/routes/health.py
+backend/app/api/routes/lessons.py
 backend/app/api/routes/quiz.py
+backend/app/config.py
+backend/app/errors.py
+backend/app/main.py
+backend/app/personas.py
 backend/app/schemas/__init__.py
+backend/app/schemas/lesson.py
 backend/app/schemas/quiz.py
 backend/app/services/__init__.py
+backend/app/services/lesson_service.py
 backend/app/services/llm_service.py
 backend/app/services/quiz_service.py
 backend/app/storage/__init__.py
+backend/app/storage/lesson_store.py
 backend/app/storage/quiz_store.py
+backend/pyproject.toml
 backend/tests/__init__.py
 backend/tests/conftest.py
 backend/tests/test_error_handling.py
 backend/tests/test_health.py
 backend/tests/test_instructor_integration.py
+backend/tests/test_lessons.py
 backend/tests/test_quiz_generation.py
 backend/tests/test_quiz_schema.py
 backend/tests/test_quiz_submission.py
+backend/uv.lock
 frontend/.env.example
 frontend/eslint.config.js
 frontend/index.html
-frontend/package.json
 frontend/package-lock.json
-frontend/tsconfig.json
-frontend/vite.config.ts
+frontend/package.json
 frontend/public/favicon.svg
 frontend/src/App.tsx
-frontend/src/main.tsx
-frontend/src/index.css
 frontend/src/components/Icon.tsx
-frontend/src/components/SourceEditor.tsx
+frontend/src/components/LessonPanel.tsx
+frontend/src/components/PersonaSelector.tsx
 frontend/src/components/QuizPanel.tsx
+frontend/src/components/SourceEditor.tsx
+frontend/src/index.css
+frontend/src/main.tsx
 frontend/src/services/api.ts
 frontend/src/store/quizStore.ts
-frontend/src/types/quiz.ts
-frontend/src/test/setup.ts
-frontend/src/test/fixtures.ts
 frontend/src/test/App.test.tsx
 frontend/src/test/api.test.ts
+frontend/src/test/fixtures.ts
+frontend/src/test/lessons.test.tsx
+frontend/src/test/setup.ts
 frontend/src/test/store.test.ts
+frontend/src/types/lesson.ts
+frontend/src/types/quiz.ts
+frontend/tsconfig.json
+frontend/vite.config.ts
+scripts/export-source.ps1
 ```
 
-Generated dependency folders, caches, build output, runtime files, and exports are ignored and are not project sources. A browser preview is available separately at `exports/app-preview.png`.
-
-## Run locally
-
-In the backend terminal:
-
-```powershell
-cd E:\game\backend
-uv sync --frozen --python 3.13
-Copy-Item .env.example .env
-# Edit .env and supply GROQ_API_KEY.
-uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1
-```
-
-In the frontend terminal:
-
-```powershell
-cd E:\game\frontend
-npm ci
-Copy-Item .env.example .env
-npm run dev
-```
-
-Open `http://localhost:5173` or `http://127.0.0.1:5173`. Both local hostnames are explicitly allowed on the configured frontend port. The backend uses port 8001 and `frontend/.env` sets `VITE_API_BASE_URL=http://localhost:8001`; the frontend fallback and environment example use the same port. If changing the backend port, update that environment variable and restart Vite.
-
-Do not repeat `Copy-Item` over an environment file that you have already configured. No real `.env` file is included in the handoff.
-
-## Retrieve and apply every file
-
-The working source is already available in `E:\game`; no transfer is necessary to publish from this folder. A complete source-only archive is also provided at `exports/text-to-skill-tree-phase1.zip`. It includes all inventory files above plus `SOURCE-MANIFEST.sha256`, and excludes `.git`, `.env`, dependencies, builds, caches, and runtime/export files.
-
-Recreate the archive after making changes:
+Create the source-only ZIP with a per-file SHA-256 manifest:
 
 ```powershell
 cd E:\game
 powershell -ExecutionPolicy Bypass -File .\scripts\export-source.ps1
 ```
 
-To copy the implementation into a separate, already-existing local clone, review its current files first and then extract the source archive into its root:
+The result is `exports/text-to-skill-tree-phase2.zip`. All new and modified sources are included. Extract into another local clone only after reviewing/backing up matching files. No commit authorship or Git metadata is transferred by extraction.
 
-```powershell
-Expand-Archive -LiteralPath E:\game\exports\text-to-skill-tree-phase1.zip -DestinationPath C:\path\to\text-to-skill-tree -Force
-```
+## Publishing preflight and conditions
 
-Replace the destination with your actual clone path. The ZIP contains no `.git` metadata and will not transfer commit authorship. It can overwrite files with matching names, so review or back up existing work first. The archive's SHA-256 manifest records every exported source file.
+The repository is `https://github.com/DenishShiroya22/text-to-skill-tree`, branch `main`. The initial remote tip was `ec932493f625ad8d8b693739daeee2e0a9918751`; the local branch also contained two existing user-authored Phase 1 commits. A normal push preserves and publishes that existing history alongside Phase 2.
 
-## Manual GitHub publication
+The connected GitHub profile and the existing HTTPS Git credential were independently verified as `DenishShiroya22`. Repository push/admin access is available. Existing Git author and committer configuration matched the connected profile and the user's Phase 1 commits. GitHub also associated the configured email with the intended account on the remote commit; main was verified unprotected. No global or repository identity configuration was changed. The credential's API permissions did not allow checking private email verification status; no password/token was requested or printed. No GitHub CLI was installed. Normal Git commit/push uses the existing personal HTTPS credential, not a replacement bot workflow.
 
-To publish directly from the originally empty local folder, run these setup commands yourself. Fetch and attach the existing `main` history with a mixed reset, which preserves all files in the working tree and sets the index to the remote baseline:
+Publication is conditional on final local checks, unchanged identity/target, a reviewed staged diff containing only Phase 2 changes, and preservation of Phase 1 history. The final engineering report supplies the actual commit SHA, branch, push result, and any CI result. No pull requests, comments, reviews, force pushes, or history rewrites are part of this workflow.
 
-```powershell
-cd E:\game
-git init -b main
-git remote add origin https://github.com/DenishShiroya22/text-to-skill-tree.git
-git fetch origin
-git reset --mixed origin/main
-```
-
-Then review, commit with your own configured identity, and push manually:
+If publication cannot satisfy those conditions, use the complete ZIP or the preserved working tree and publish manually:
 
 ```powershell
 git status
 git add -A
 git diff --cached
-git commit -m "feat: implement phase 1 AI quiz validation loop"
+git commit -m "feat: implement phase 2 personalized AI lessons"
 git push origin main
 ```
 
-These commands have not been executed as part of implementation. The initialization sequence applies only while this folder is unversioned; do not reset an existing checkout using these instructions. If using an existing clone, skip initialization, remote setup, fetch, and reset and review its normal working changes. Review any new remote history before publication; do not force push.
+## Limitations and Phase 3 readiness
 
-## Remaining limitations and acceptance
+- Both stores are bounded, process-local, and use locks. Use one backend process only. Restarting loses all lessons/questions. Default lesson TTL is 30 minutes with capacity 200; question TTL is 30 minutes with capacity 1,000.
+- Lesson context includes source text, persona, generated lesson and UTC timestamps. Expired records return 410 while retained, then 404 after insertion-time cleanup. Full stores return 503.
+- Lesson checks contain one question. The separate 5–20-question practice mode is preserved; neither is a three-question mastery/unlocking system.
+- No accounts, authentication, persistent progress/history, graphs, skill-tree nodes, XP, PDF ingestion, RAG or other future-phase features were added.
+- Pydantic validates structure, not factual truth. Persona prompts enforce grounding and hypothetical analogies, but generated educational content still needs human judgment. Plain-text rendering prevents HTML injection; prompt-injection resistance is not absolute.
+- The private project's all-rights-reserved notice remains unchanged. Third-party dependencies retain their licenses.
 
-- **Live Groq inference is verified:** after a key was configured, the original model returned `model_not_found` for this account. Switching to the account-accessible `openai/gpt-oss-20b` enabled real generation and successful browser grading. The API key was preserved and is excluded from source exports. Automated tests continue to simulate provider responses.
-- **GitHub Actions execution is unverified:** the workflow has been added and statically validated, but can only run after manual publication. Local execution used Windows/Python 3.13; the workflow also targets Linux/Python 3.12.
-- The backend intentionally supports only one process, with no database, authentication, or progress persistence. Quizzes are lost on restart and expire after 30 minutes by default. Detailed capacity and expiry semantics are documented in the README.
-- Questions are structurally validated but educational accuracy still needs human judgment. No skill graph, teaching personas, file/URL ingestion, or other future-phase features are implemented.
-- The private project retains an all-rights-reserved notice until its owner chooses a different license.
-
-All implementation and local automated verification requirements are satisfied, including live generation and grading. Remote CI execution remains a separate verification step after manual publication.
-
-## Phase 2 readiness
-
-The provider service, validated internal schemas, public quiz contracts, and storage layer are separate. A future persona service can extend prompts and add its own schema without changing the existing server-side grading boundary. No Phase 2 implementation is included.
+Future graph nodes can call the independent lesson/context and quiz services. Phase 3 and Phase 4 remain planned; no graph integration was implemented.

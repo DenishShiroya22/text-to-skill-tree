@@ -74,6 +74,44 @@ textarea:disabled { opacity: .77; }
 .quiz-summary { border: 1px solid #6a874c; border-radius: 9px; background: #c5f17c0b; padding: 18px; margin-top: 20px; }
 .quiz-summary h4 { color: #c5f17c; font-weight: 600; font-size: 17px; margin-bottom: 7px; }
 .quiz-summary p { color: #c5cfbd; font-size: 12px; line-height: 1.7; }
+.learning-modes { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 24px; }
+.learning-modes > button { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 13px 16px; color: #b7c3ad; border: 1px solid #3d4c34; background: #141c12; border-radius: 9px; font-size: 12px; }
+.learning-modes > button[aria-pressed="true"] { border-color: #accc83; color: #d5f3ae; background: #c5f17c0b; }
+.learning-modes > button > span { color: #a1ae96; font-size: 10px; }
+.learning-modes svg { width: 17px; height: 17px; }
+.persona-selector { margin: 0 0 22px; }
+.persona-selector legend { font-size: 12px; color: #c7cfc7; margin-bottom: 12px; }
+.persona-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.persona-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 15px 12px; border: 1px solid #3f5035; border-radius: 9px; cursor: pointer; position: relative; }
+.persona-card.selected { border-color: #acd07e; background: #c5f17c0b; }
+.persona-card input { accent-color: #c5f17c; margin: 0 0 3px; }
+.persona-card:has(input:focus-visible) { outline: 2px solid #c5f17c; outline-offset: 3px; }
+.persona-tag { font-size: 8px; letter-spacing: 1px; color: #b4cc99; line-height: 1.5; }
+.persona-card strong { font-size: 12px; font-weight: 550; color: #e0e8d8; }
+.persona-description { color: #a9b79e; font-size: 10px; line-height: 1.8; }
+.lesson-panel { background: radial-gradient(ellipse at 50% 0, #c5f17c05, transparent 65%), #111713; }
+.lesson-panel .panel-heading > svg { color: #c5f17c; width: 19px; }
+.lesson-body { padding: 28px 25px; overflow-wrap: anywhere; }
+.lesson-persona { display: inline-flex; align-items: center; gap: 7px; color: #c5f17c; font-size: 11px; border: 1px solid #536e38; background: #c5f17c08; border-radius: 20px; padding: 7px 11px; }
+.lesson-persona svg { width: 13px; height: 13px; }
+.lesson-topic { font-size: 25px; font-weight: 550; line-height: 1.4; letter-spacing: -.5px; margin: 19px 0 16px; }
+.lesson-topic:focus { outline: none; }
+.lesson-explanation { color: #c3ceba; font-size: 13px; line-height: 1.95; white-space: pre-line; }
+.lesson-takeaways { margin: 26px 0; padding-top: 22px; border-top: 1px solid #35402c; }
+.lesson-body h4 { font-size: 14px; font-weight: 550; color: #e1ebd7; margin-bottom: 14px; }
+.lesson-takeaways ul { padding-left: 18px; list-style-type: disc; }
+.lesson-takeaways li { font-size: 12px; color: #c3ceba; line-height: 1.85; margin: 10px 0; padding-left: 3px; }
+.lesson-takeaways li::marker { color: #c5f17c; }
+.lesson-example { margin: 0 0 25px; padding: 19px; border-left: 2px solid #8cab66; border-radius: 0 8px 8px 0; background: #c5f17c07; }
+.lesson-example h4 { margin: 8px 0; }
+.lesson-example p { color: #bdcbb2; line-height: 1.9; font-size: 12px; white-space: pre-line; }
+.lesson-check-note { text-align: center; font-size: 10px; color: #adbaa2; margin: 13px 0 20px; }
+.lesson-actions { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lesson-skeleton { margin-top: 25px; width: 100%; max-width: 300px; display: grid; gap: 13px; }
+.lesson-skeleton span { display: block; background: #425238; height: 9px; border-radius: 5px; animation: breathe 2s infinite; }
+.lesson-skeleton span:last-child { width: 65%; }
+.back-to-lesson { display: block; margin: 0 24px 25px; width: calc(100% - 48px); }
+@media (max-width: 420px) { .persona-options { grid-template-columns: 1fr; } .lesson-body { padding: 23px 18px; } .learning-modes > button { width: 100%; } }
 .source-footnote { font-size: 10px; color: #a8b29e; border-top: 1px solid #2b342c; padding: 18px 24px; display: flex; align-items: center; gap: 8px; background: #ffffff02; }
 .source-footnote .small-dot { color: #c5f17c; width: 4px; height: 4px; }
 .status-tag { font-size: 8px; letter-spacing: .9px; color: #a1ab9b; display: flex; align-items: center; gap: 6px; white-space: nowrap; }

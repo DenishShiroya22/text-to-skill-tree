@@ -11,6 +11,12 @@ MAX_QUESTION_COUNT = 20
 NonemptyText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
 ]
+EducationalText = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=MIN_TEXT_LENGTH, max_length=MAX_TEXT_LENGTH
+    ),
+]
 
 
 class StrictModel(BaseModel):
@@ -19,14 +25,7 @@ class StrictModel(BaseModel):
 
 class GenerateQuizRequest(StrictModel):
     question_count: int = Field(default=5, ge=MIN_QUESTION_COUNT, le=MAX_QUESTION_COUNT)
-    text: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True,
-            min_length=MIN_TEXT_LENGTH,
-            max_length=MAX_TEXT_LENGTH,
-        ),
-    ]
+    text: EducationalText
 
 
 class QuizSchema(StrictModel):

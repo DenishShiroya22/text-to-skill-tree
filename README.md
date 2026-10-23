@@ -2,11 +2,20 @@
 
 Transform what you read into what you know.
 
-Text to Skill Tree is the foundation of a gamified AI learning platform: a long-term vision for turning educational text into connected concepts, personalized teaching, and demonstrable understanding. The current application implements **Phase 1: the Core Validation Loop** only.
+Text to Skill Tree is the foundation of a gamified AI learning platform: a long-term vision for turning educational text into connected concepts, personalized teaching, and demonstrable understanding. It implements **Phase 1: Core Validation Loop** and **Phase 2: Persona Injector**.
 
 Paste educational text or Markdown, choose **5–20 questions**, and work through your quiz with immediate feedback. Questions come from Groq through Instructor; Pydantic validates their structure and the exact requested count before they can reach the browser. Answer verification happens entirely on the backend.
 
 ## Current implementation
+
+Two modes share the same validated provider integration and server-side grading. **Quiz practice** retains the existing 5–20-question workflow. **Learn with a tutor** adds persona-led teaching followed by a single-question lesson check.
+
+- **The Gen Z Tutor** (`gen_z_tutor`): short conversational explanations, encouraging language, relatable analogies and modern examples.
+- **The Socratic Professor** (`socratic_professor`): guiding questions, step-by-step reasoning and explicit factual explanations.
+- Click **Start Learning** to generate a title, explanation, 3–5 key takeaways, and practical example. Then use **Take Quiz** for one question based on that stored lesson.
+- Return to the lesson after an incorrect answer, generate another check, regenerate the lesson, or try another persona. Returning to an existing lesson quiz reuses its result without another API request.
+- Source/persona changes and regeneration clear dependent state. Request epochs prevent older lesson, quiz, or grading responses from overwriting newer choices.
+- Model output is rendered as plain React text, including literal formatting characters; no unsanitized HTML is injected.
 
 - Responsive dark React interface with a source editor, character count, sample educational text, loading indicators, and accessible radio controls.
 - A question-count selector with every whole number from 5 through 20, defaulting to 5.
@@ -63,6 +72,39 @@ sequenceDiagram
 
 The API layers separate routes, schemas, the provider service, quiz construction, and temporary storage. Source text is sent to Groq for inference; it is not stored in the quiz store. Treat pasted text as untrusted data in the system prompt. Structural validation does not prove educational accuracy; verify generated questions against the source.
 
+The Phase 2 path adds temporary lesson context while retaining the practice API above:
+
+```mermaid
+sequenceDiagram
+    actor Learner
+    participant UI as React + Zustand
+    participant API as FastAPI
+    participant AI as Instructor + Groq
+    participant Lessons as In-memory lessons
+    participant Quizzes as In-memory questions
+    Learner->>UI: Source + persona; Start Learning
+    UI->>API: POST /api/lessons/generate
+    API->>API: Validate source and predefined persona
+    API->>AI: Trusted persona instructions + untrusted source
+    AI-->>API: Pydantic LessonSchema
+    API->>Lessons: Store source, persona, lesson and expiry
+    API-->>UI: LessonResponse + lesson_id
+    UI-->>Learner: Explanation, takeaways, example
+    Learner->>UI: Take Quiz
+    UI->>API: POST /api/lessons/{lesson_id}/quiz
+    API->>Lessons: Retrieve nonexpired lesson and persona
+    API->>AI: Stored lesson + persona; QuizSchema response model
+    AI-->>API: One validated question
+    API->>Quizzes: Store correct option ID
+    API-->>UI: Public question + four shuffled options
+    Learner->>UI: Select and submit an answer
+    UI->>API: POST /api/quiz/submit
+    API->>Quizzes: Verify answer without inference
+    API-->>UI: Grading feedback
+```
+
+`LessonService` resolves context and orchestrates lesson checks. The shared provider service centralizes settings, retries and safe errors across practice quizzes, lessons and lesson quizzes. Lesson regeneration invalidates stale frontend quiz state; stored records expire independently.
+
 ## Installation
 
 Prerequisites: Python 3.12 or newer (tested locally with 3.13), uv 0.13.4 or newer, Node.js 24 LTS (or 22.13+), and npm. Install uv using its [official installation instructions](https://docs.astral.sh/uv/getting-started/installation/).
@@ -85,6 +127,8 @@ GROQ_MODEL=openai/gpt-oss-20b
 FRONTEND_ORIGIN=http://localhost:5173
 QUIZ_TTL_SECONDS=1800
 QUIZ_STORE_CAPACITY=1000
+LESSON_TTL_SECONDS=1800
+LESSON_STORE_CAPACITY=200
 PROVIDER_TIMEOUT_SECONDS=20
 GENERATION_DEADLINE_SECONDS=45
 ```
@@ -124,9 +168,37 @@ The service uses `instructor.from_groq(AsyncGroq(...), mode=instructor.Mode.JSON
 
 Without a key, `/api/health` still works and quiz generation returns a clear 503 configuration error. Provider failures never produce a fabricated quiz.
 
+### Persona and lesson configuration
+
+After starting both apps, select **Learn with a tutor**, choose a style, enter educational source material and click **Start Learning**. Select **Quiz practice** to return to the unchanged 5–20-question mode.
+
+The authoritative persona registry is `backend/app/personas.py`. Each immutable entry has an ID, display name, description, system instructions and tone rules. API validation accepts only the two predefined IDs; arbitrary client-supplied system prompts are rejected. Frontend display metadata and matching TypeScript IDs are in `frontend/src/types/lesson.ts`. Update both sides and tests when deliberately adding an approved persona.
+
+All lesson inference also uses `instructor.from_groq` with `LessonSchema` directly as its response model. This internal schema assesses source sufficiency; unusable source returns 422 rather than storing an invented lesson. Lesson quizzes pass `QuizSchema` directly and use only the generated lesson's title, explanation, takeaways and example as their factual source, with the stored persona controlling framing. Timeouts and bounded retries are shared with Phase 1.
+
+The application supplies the selected persona as Instructor validation context. Gen Z explanations must directly address the learner with you/your; Socratic explanations must include a guiding question followed by a substantive explanation. These are basic structural style checks, not a complete measure of teaching quality. Failed checks participate in Instructor's bounded retries.
+
+The new lesson environment variables have defaults, so an existing Phase 1 `.env` continues to work. Do not overwrite a configured `.env` with the example. No new dependencies or lockfile changes were needed for Phase 2.
+
 ## API documentation
 
 Interactive API documentation: [http://localhost:8001/docs](http://localhost:8001/docs). All request bodies are JSON; there are no upload or URL-ingestion endpoints. Markdown is processed as educational text, not rendered as HTML. Links in pasted content are never fetched.
+
+### `POST /api/lessons/generate`
+
+```json
+{"text":"Gradient descent minimizes a loss function by moving against its gradient.","persona":"gen_z_tutor"}
+```
+
+Source text is trimmed and has the same 20–12,000-character bounds as practice input. Persona defaults to `gen_z_tutor`. Empty, invalid, excessive or non-string input, unknown personas, extra fields, and insufficient educational content return 422.
+
+The response contains `lesson_id` (UUID), `persona`, `title`, `explanation`, `key_points` and `example`. `LessonSchema` requires a 1–160-character title, an 80–6,000-character explanation, 3–5 nonempty normalized-distinct key points of at most 500 characters each, and a 20–1,500-character example. Its internal `source_sufficient` assessment is excluded from the public response. The original source is stored server-side and is not returned in that response.
+
+### `POST /api/lessons/{lesson_id}/quiz`
+
+No request body is required. The backend retrieves the stored lesson and persona, verifies expiry, generates one lesson-grounded question through Instructor/Pydantic, checks expiry again, and returns a single public question object with `quiz_id`, `question`, and four `options` containing opaque `id` and `text` values. There is no answer key in the response.
+
+Use the existing `/api/quiz/submit` endpoint to grade it. Each invocation of the lesson-quiz endpoint creates a new question; returning to a cached quiz in the frontend avoids another request. This separate endpoint leaves the practice API contract unchanged.
 
 ### `GET /api/health`
 
@@ -184,10 +256,10 @@ Submit one question at a time using that question's `quiz_id`. Grading verifies 
 
 | Status | Meaning |
 | --- | --- |
-| 422 | Invalid body, text bounds, question count, UUID syntax, or option membership |
-| 404 | Unknown quiz, or an expired quiz already removed during cleanup |
+| 422 | Invalid body/persona, insufficient source, text bounds, question count, UUID, or option |
+| 404 | Unknown lesson/quiz, or an expired record already removed during cleanup |
 | 409 | A different answer was submitted after grading |
-| 410 | Quiz has expired and its record is still retained |
+| 410 | Lesson/quiz has expired and its record is still retained |
 | 429 | Groq rate limit |
 | 502 | Invalid model output after retries, or rejected upstream request |
 | 503 | Missing/invalid configuration, provider authentication/network/server failure, or full store |
@@ -209,6 +281,8 @@ uv run --frozen ruff format --check app tests
 ```
 
 Backend coverage includes question counts at 5 and 20, exact batch lengths, invalid count types and bounds, normalized duplicate questions/answers, atomic batch storage, Markdown, shuffled UUID options, answer-key security, grading, idempotency, concurrency, expiry/capacity, provider failures, total deadlines, missing configuration, and CORS. Transport tests use the real SDK and Instructor parser with `httpx.MockTransport` to verify JSON mode and bounded validation retries.
+
+Phase 2 adds both personas, trusted prompt selection, strict lesson constraints, insufficient-source rejection, lesson context/expiry/capacity, single lesson quizzes, and end-to-end SDK/Instructor lesson-to-grading tests. Frontend tests add persona selection, lesson rendering/loading, source/persona switching, stale responses at all request stages, safe text rendering, cached transitions, regeneration and error recovery. Existing Phase 1 tests remain in place. CI discovers the new tests automatically and requires no Groq secrets. See `HANDOFF.md` for actual results and limited live checks.
 
 ```powershell
 cd E:\game\frontend
@@ -266,7 +340,9 @@ README.md
 - No database or user authentication; use locally. Public hosting needs deployment-specific access controls and request limits.
 - Quiz storage is process-local and bounded to 1,000 question records by default; each generated quiz consumes 5–20 records. Records contain UTC creation/expiry timestamps and expire after 30 minutes. Restarting loses every quiz. A lock protects mutations within one process, not across workers.
 - Expired records are removed on the next creation, so their IDs return 404 after cleanup and 410 while still retained. A full store returns 503; capacity is not an inference quota and does not prevent upstream calls.
-- There is no visual skill tree, teaching persona, learning persistence, PDF/file/URL ingestion, mastery assessment, XP, or account system.
+- Lessons are also process-local: the default limit is 200 lessons with a 30-minute TTL. Records retain original source text, selected persona, generated content, and UTC creation/expiry timestamps. A lock protects access; restarting clears both lesson and quiz stores. Source text therefore remains in server memory until expiry cleanup or process exit.
+- Persona-led lessons use single-question checks; separate practice quizzes retain the 5–20 range. Neither mode implements a three-question mastery/unlocking system.
+- There are no prerequisite graphs, visual or historical skill trees, persistent progress, PDF/file/URL ingestion, mastery assessment, XP, or accounts.
 - Input and structured output constraints reduce invalid responses but cannot guarantee that a generated question is factually correct or pedagogically useful.
 - Longer quizzes need source material with enough distinct ideas. Sparse text may lead to repetitive questions or a validation error after bounded retries; the application never fills missing questions with fake content.
 - Live Groq generation and grading were verified with `openai/gpt-oss-20b`. Availability depends on the configured account; an unavailable model returns configuration guidance. Automated provider output remains simulated and explicitly confined to tests.
@@ -277,45 +353,31 @@ README.md
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Core Validation Loop | Complete; automated checks and live Groq generation/grading verified |
-| 2 | Persona Injector | Planned |
+| 2 | Persona Injector and personalized lesson engine | Complete; automated and live verification recorded in HANDOFF.md |
 | 3 | Graph Architect | Planned |
 | 4 | Persistence & Polish | Planned |
 
-Future persona configuration can be added to a separate provider prompt/schema service behind the API. The existing quiz service and public contracts provide a place to integrate that work without exposing answer keys. No Phase 2 features are implemented.
+The lesson and quiz services accept source/context independently of the UI. Future graph nodes can call the same services while retaining the server-side grading boundary. No Phase 3 graph integration is implemented.
 
-## Manual handoff and publication
+## Source handoff and publication
 
-The complete implementation is available directly in `E:\game`. No commits, branches, pull requests, or remote changes are created by this implementation workflow.
-
-Create a source-only ZIP with a SHA-256 manifest:
+Source lives in the existing `E:\game` checkout. Export all project source files, tests, lockfiles, environment examples, CI and documentation:
 
 ```powershell
 cd E:\game
 powershell -ExecutionPolicy Bypass -File .\scripts\export-source.ps1
 ```
 
-The archive contains every project source, test, lockfile, environment example, and CI/documentation file, including dotfiles. It excludes environment secrets, Git metadata, dependencies, build output, caches, runtime files, and the export directory itself. `SOURCE-MANIFEST.sha256` inside the ZIP verifies the source files. This transfers files without commit authorship metadata.
+The default output is `exports/text-to-skill-tree-phase2.zip` with `SOURCE-MANIFEST.sha256`. It excludes real environment files, Git metadata, dependencies, build output, caches and runtime files. Pass `-ArchiveName another-name.zip` to choose a different filename. Review existing work before extracting the archive over another local clone.
 
-To use an existing local clone, extract the archive over its root after reviewing any existing files. Do not replace the clone's `.git` directory. For a new local clone, clone your repository into a separate folder and extract there. `HANDOFF.md` contains exact PowerShell instructions.
-
-The remote already has a one-line README on `main`. If you want to publish directly from this originally empty, unversioned `E:\game` folder, **you** can initialize it, fetch the remote baseline, and attach that history while preserving every working file:
-
-```powershell
-cd E:\game
-git init -b main
-git remote add origin https://github.com/DenishShiroya22/text-to-skill-tree.git
-git fetch origin
-git reset --mixed origin/main
-```
-
-The mixed reset above sets the initial index/HEAD to `origin/main` and leaves your implementation files untouched. Use that sequence only for this unversioned folder. If using an existing clone, skip that setup. Then review and run these commands yourself:
+Normal publication from this existing checkout is:
 
 ```powershell
 git status
 git add -A
 git diff --cached
-git commit -m "feat: implement phase 1 AI quiz validation loop"
+git commit -m "feat: implement phase 2 personalized AI lessons"
 git push origin main
 ```
 
-If the remote gains commits before your first push, fetch and inspect that history before combining it with your local work. Do not force-push over existing history.
+Use the existing authorized account. Do not force push or rewrite Phase 1 history. The engineering handoff records identity and verification checks; the final delivery reports whether publication actually occurred. The private project retains its all-rights-reserved notice, and third-party dependencies retain their licenses.
