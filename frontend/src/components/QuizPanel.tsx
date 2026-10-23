@@ -3,25 +3,30 @@ import { useQuizStore } from '../store/quizStore'
 import { Icon } from './Icon'
 
 export function QuizPanel() {
-  const { quiz, result, status, selectedOptionId, selectOption, submitAnswer, generateQuiz, resetQuiz } = useQuizStore()
+  const { quiz, result, status, selectedOptionId, questionCount, questions, results, currentQuestionIndex, nextQuestion, previousQuestion, selectOption, submitAnswer, generateQuiz, resetQuiz } = useQuizStore()
   const heading = useRef<HTMLHeadingElement>(null)
   const generating = status === 'generating'
   const submitting = status === 'submitting'
+  const answeredCount = Object.keys(results).length
+  const correctCount = Object.values(results).filter((answer) => answer.is_correct).length
+  const complete = questions.length > 0 && answeredCount === questions.length
+  const lastQuestion = currentQuestionIndex === questions.length - 1
   useEffect(() => { if (quiz) heading.current?.focus() }, [quiz])
 
   return <section className={`panel challenge-panel ${quiz ? 'has-quiz' : ''}`} aria-labelledby="challenge-title" aria-busy={generating || submitting}>
     <div className="panel-heading">
       <div className="flex items-center gap-3"><span className="step-number">02</span><h2 id="challenge-title">Your challenge</h2></div>
-      <span className={`status-tag ${quiz ? 'active' : ''}`}><span className="small-dot" />{result ? 'COMPLETE' : quiz ? 'READY' : generating ? 'GENERATING' : 'AWAITING CONTENT'}</span>
+      <span className={`status-tag ${quiz ? 'active' : ''}`}><span className="small-dot" />{complete ? 'COMPLETE' : quiz ? 'IN PROGRESS' : generating ? 'GENERATING' : 'AWAITING CONTENT'}</span>
     </div>
     {!quiz ? <div className="empty-challenge" role="status">
       <div className={`orbit ${generating ? 'is-generating' : ''}`}><div className="orbit-inner"><Icon name="spark" /></div><span className="orbit-dot" /><span className="orbit-dot second" /></div>
       <span className="eyebrow">{generating ? 'CONNECTING THE DOTS' : 'FROM READING TO RECALL'}</span>
-      <h3>{generating ? 'A good question is taking shape.' : 'Let’s see what sticks.'}</h3>
-      <p>{generating ? 'Finding a key idea in your text and turning it into a focused challenge.' : 'Add your learning material and we’ll turn a key idea into one thoughtful question.'}</p>
-      <div className="empty-detail"><span>1 question</span><span>4 possibilities</span><span>One step forward</span></div>
+      <h3>{generating ? 'Your questions are taking shape.' : 'Let’s see what sticks.'}</h3>
+      <p>{generating ? `Finding key ideas in your text and creating ${questionCount} focused questions.` : 'Add your learning material and choose how many questions you want to practice.'}</p>
+      <div className="empty-detail"><span>{questionCount} questions</span><span>4 choices each</span><span>One step forward</span></div>
     </div> : <div className="quiz-body">
-      <span className="eyebrow">KNOWLEDGE CHECK · 01 / 01</span>
+      <div className="quiz-progress-meta"><span className="eyebrow">QUESTION {currentQuestionIndex + 1} OF {questions.length}</span><span>{answeredCount} answered · {correctCount} correct</span></div>
+      <progress className="quiz-progress" value={answeredCount} max={questions.length} aria-label="Questions answered" />
       <h3 ref={heading} tabIndex={-1} className="question">{quiz.question}</h3>
       <p className="question-hint">Choose the answer that best fits your source.</p>
       <form onSubmit={(event) => { event.preventDefault(); void submitAnswer() }}>
@@ -44,7 +49,12 @@ export function QuizPanel() {
           <div><h4>{result.is_correct ? 'That’s knowledge taking root.' : 'Every attempt is a step forward.'}</h4><p>{result.message}</p></div>
         </div> : <button className="primary-button w-full submit-button" disabled={!selectedOptionId || submitting} type="submit">{submitting ? <><span className="spinner" /> Checking your answer…</> : <>Submit Answer <Icon name="arrow" /></>}</button>}
       </form>
-      {result && <button type="button" className="primary-button w-full mt-5" onClick={() => void generateQuiz()}><Icon name="refresh" /> Generate Another Quiz</button>}
+      {complete && <div className="quiz-summary" role="status"><h4>Quiz complete</h4><p>You got <strong>{correctCount} of {questions.length}</strong> questions correct.</p></div>}
+      <div className="quiz-navigation">
+        {currentQuestionIndex > 0 && <button type="button" className="secondary-button" disabled={submitting} onClick={previousQuestion}>Previous Question</button>}
+        {result && !lastQuestion && <button type="button" className="primary-button" onClick={nextQuestion}>Next Question <Icon name="arrow" /></button>}
+      </div>
+      {complete && <button type="button" className="primary-button w-full mt-5" onClick={() => void generateQuiz()}><Icon name="refresh" /> Generate Another Quiz</button>}
       {!result && <button className="text-button new-source" type="button" disabled={submitting} onClick={resetQuiz}>Start over with your source</button>}
     </div>}
   </section>

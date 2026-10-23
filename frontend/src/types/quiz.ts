@@ -1,6 +1,7 @@
-export interface GenerateQuizRequest { text: string }
+export interface GenerateQuizRequest { text: string; question_count: number }
 export interface QuizOption { id: string; text: string }
 export interface QuizResponse { quiz_id: string; question: string; options: QuizOption[] }
+export interface QuizSetResponse { questions: QuizResponse[] }
 export interface SubmitAnswerRequest { quiz_id: string; selected_option_id: string }
 export interface SubmitAnswerResponse {
   is_correct: boolean

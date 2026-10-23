@@ -1,6 +1,6 @@
-import type { ApiError, GenerateQuizRequest, QuizResponse, SubmitAnswerRequest, SubmitAnswerResponse } from '../types/quiz'
+import type { ApiError, GenerateQuizRequest, QuizResponse, QuizSetResponse, SubmitAnswerRequest, SubmitAnswerResponse } from '../types/quiz'
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001').replace(/\/$/, '')
 
 export class ApiRequestError extends Error {
   constructor(message: string, public code: string, public status: number) {
@@ -47,16 +47,25 @@ function isApiError(value: unknown): value is ApiError {
     && typeof value.error.code === 'string' && typeof value.error.message === 'string'
 }
 
-export async function generateQuiz(body: GenerateQuizRequest): Promise<QuizResponse> {
-  const data = await request('/api/quiz/generate', body)
+function isQuestion(data: unknown): data is QuizResponse {
   if (!isRecord(data) || typeof data.quiz_id !== 'string' || typeof data.question !== 'string'
     || !Array.isArray(data.options) || data.options.length !== 4
     || !data.options.every((option: unknown) => isRecord(option)
       && typeof option.id === 'string' && typeof option.text === 'string')
     || new Set(data.options.map((option: { id: string }) => option.id)).size !== 4) {
+    return false
+  }
+  return true
+}
+
+export async function generateQuiz(body: GenerateQuizRequest): Promise<QuizSetResponse> {
+  const data = await request('/api/quiz/generate', body)
+  if (!isRecord(data) || !Array.isArray(data.questions)
+    || data.questions.length !== body.question_count || !data.questions.every(isQuestion)
+    || new Set(data.questions.map((question) => question.quiz_id)).size !== body.question_count) {
     throw new ApiRequestError('The server returned an invalid quiz. Please try again.', 'invalid_response', 502)
   }
-  return data as unknown as QuizResponse
+  return data as unknown as QuizSetResponse
 }
 
 export async function submitAnswer(body: SubmitAnswerRequest): Promise<SubmitAnswerResponse> {

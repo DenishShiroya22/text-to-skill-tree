@@ -31,16 +31,22 @@ class QuizStore:
         self._lock = Lock()
 
     def add(self, quiz_id: UUID, correct_option_id: UUID, option_ids: frozenset[UUID]) -> None:
+        self.add_many([(quiz_id, correct_option_id, option_ids)])
+
+    def add_many(self, entries: list[tuple[UUID, UUID, frozenset[UUID]]]) -> None:
         with self._lock:
             now = self._clock()
             self._quizzes = {
                 key: value for key, value in self._quizzes.items() if value.expires_at > now
             }
-            if len(self._quizzes) >= self._capacity:
+            if len(self._quizzes) + len(entries) > self._capacity:
                 raise AppError(
                     503, "quiz_capacity", "Quiz storage is busy. Please try again later."
                 )
-            self._quizzes[quiz_id] = StoredQuiz(correct_option_id, option_ids, now, now + self._ttl)
+            for quiz_id, correct_option_id, option_ids in entries:
+                self._quizzes[quiz_id] = StoredQuiz(
+                    correct_option_id, option_ids, now, now + self._ttl
+                )
 
     def submit(self, quiz_id: UUID, selected_option_id: UUID) -> SubmitAnswerResponse:
         with self._lock:

@@ -1,4 +1,4 @@
-import type { QuizResponse } from '../types/quiz'
+import type { QuizResponse, QuizSetResponse } from '../types/quiz'
 
 export const source = 'Gradient descent minimizes a loss function by following the negative gradient.'
 export const quiz: QuizResponse = {
@@ -11,6 +11,16 @@ export const quiz: QuizResponse = {
     { id: 'a1765487-d28d-4ef6-9c25-e2c62b471c65', text: 'A file size' },
   ],
 }
+export const quizSet = (count = 5): QuizSetResponse => ({
+  questions: Array.from({ length: count }, (_, index) => index === 0 ? quiz : ({
+    ...quiz,
+    quiz_id: `59d71d27-b4d9-4bde-a383-${String(index).padStart(12, '0')}`,
+    question: `Practice question ${index + 1}`,
+    options: quiz.options.map((option, optionIndex) => ({ ...option,
+      id: `9f09fd56-8bc8-4940-a907-${String(index * 4 + optionIndex).padStart(12, '0')}`,
+    })),
+  })),
+})
 export const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json' },
 })

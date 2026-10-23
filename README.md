@@ -4,21 +4,23 @@ Transform what you read into what you know.
 
 Text to Skill Tree is the foundation of a gamified AI learning platform: a long-term vision for turning educational text into connected concepts, personalized teaching, and demonstrable understanding. The current application implements **Phase 1: the Core Validation Loop** only.
 
-Paste educational text or Markdown, generate one focused multiple-choice question, select an answer, and get immediate feedback. The question comes from Groq through Instructor; Pydantic validates its structure before it can reach the browser. Answer verification happens entirely on the backend.
+Paste educational text or Markdown, choose **5–20 questions**, and work through your quiz with immediate feedback. Questions come from Groq through Instructor; Pydantic validates their structure and the exact requested count before they can reach the browser. Answer verification happens entirely on the backend.
 
 ## Current implementation
 
 - Responsive dark React interface with a source editor, character count, sample educational text, loading indicators, and accessible radio controls.
-- One generated question with exactly one correct answer and three distinct distractors.
+- A question-count selector with every whole number from 5 through 20, defaulting to 5.
+- Exactly the requested number of distinct questions, each with one correct answer and three distinct distractors.
 - Shuffled choices with random UUIDs; the generation response does not identify the correct choice.
-- Server-side grading, positive or helpful corrective feedback, and another question from the retained source.
+- Server-side grading, per-question feedback, previous/next navigation, answered/correct counters, and a final score.
+- Another quiz retains the educational source and selected count. Edit the source to change the count or content.
 - Zustand manages source text, quiz, selection, result, status, and errors. Duplicate generation and submission are blocked.
 - Expiring, bounded in-memory quiz storage with a lock protecting grading and creation.
 - Safe structured errors, explicit CORS, environment configuration, deterministic tests, and a CI workflow.
 
 There are no hardcoded quizzes or fallback quizzes in the running application. “Try an example” fills the editor with educational text and still requires real generation.
 
-**Verification status:** automated validation uses mocked provider responses, including the real Groq SDK and Instructor parser over an in-memory HTTP transport. Live Groq inference requires an API key and remains unverified. See `HANDOFF.md` for executed checks and the complete file inventory.
+**Verification status:** automated validation uses mocked provider responses, including the real Groq SDK and Instructor parser over an in-memory HTTP transport. Live Groq generation and server-side grading have also been verified in the browser using a public educational example and a configured backend API key. See `HANDOFF.md` for executed checks and the complete file inventory.
 
 ## Tech stack
 
@@ -42,21 +44,21 @@ sequenceDiagram
     participant Groq
     participant Store as In-memory quiz store
     Learner->>UI: Paste source; Generate Quiz
-    UI->>API: POST /api/quiz/generate {text}
+    UI->>API: POST /api/quiz/generate {text, question_count}
     API->>API: Pydantic request validation
-    API->>AI: Source and QuizSchema response model
+    API->>AI: Source, requested count, exact-length batch schema
     AI->>Groq: Structured generation request
     Groq-->>AI: Model response
     AI->>AI: Pydantic validation; bounded retries
-    AI-->>API: Validated QuizSchema
-    API->>Store: Correct option UUID, all option UUIDs, timestamps
-    API-->>UI: Quiz UUID, question, shuffled public options
+    AI-->>API: Validated question batch containing QuizSchema items
+    API->>Store: Atomically store every question's IDs and timestamps
+    API-->>UI: questions array with UUIDs and shuffled public options
     Learner->>UI: Choose and submit one answer
     UI->>API: POST /api/quiz/submit {quiz_id, selected_option_id}
     API->>Store: Validate expiry, membership, original submission
     Store-->>API: Grading result
     API-->>UI: Result and correct option UUID
-    UI-->>Learner: Feedback; generate another question
+    UI-->>Learner: Feedback, next question, final score
 ```
 
 The API layers separate routes, schemas, the provider service, quiz construction, and temporary storage. Source text is sent to Groq for inference; it is not stored in the quiz store. Treat pasted text as untrusted data in the system prompt. Structural validation does not prove educational accuracy; verify generated questions against the source.
@@ -79,7 +81,7 @@ Edit `backend/.env` and add your own Groq key. Do not put it in a Vite environme
 
 ```dotenv
 GROQ_API_KEY=your-own-key
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=openai/gpt-oss-20b
 FRONTEND_ORIGIN=http://localhost:5173
 QUIZ_TTL_SECONDS=1800
 QUIZ_STORE_CAPACITY=1000
@@ -90,7 +92,7 @@ GENERATION_DEADLINE_SECONDS=45
 Then start one worker:
 
 ```powershell
-uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
 For development you can add `--reload`; quizzes disappear when the process reloads. Never run multiple workers or multiple backend replicas with this storage implementation.
@@ -104,27 +106,27 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Its origin must match `FRONTEND_ORIGIN` exactly. `http://127.0.0.1:5173` is a different origin; change the backend configuration if you use that address.
+Open [http://localhost:5173](http://localhost:5173) or [http://127.0.0.1:5173](http://127.0.0.1:5173). For local development, the backend explicitly allows both loopback hostnames on the configured port. Other hosts, schemes, and ports are not added automatically.
 
 The frontend environment file contains only:
 
 ```dotenv
-VITE_API_BASE_URL=http://localhost:8000
+VITE_API_BASE_URL=http://localhost:8001
 ```
 
-If port 8000 is occupied, start Uvicorn with `--port 8001`, change `VITE_API_BASE_URL` to `http://localhost:8001`, and restart Vite. The Vite port is fixed at 5173 to avoid accidentally changing the allowed origin. Environment examples are safe to track; real `.env` files are ignored.
+The backend defaults documented here use port 8001 to avoid conflicting with other local applications on port 8000. If port 8001 is occupied, choose another free port and update `VITE_API_BASE_URL` to match, then restart Vite. The Vite port is fixed at 5173 to avoid accidentally changing the allowed origin. Environment examples are safe to track; real `.env` files are ignored.
 
 ### AI provider configuration
 
-The selected default, `llama-3.3-70b-versatile`, is listed in [Groq's supported models](https://console.groq.com/docs/models). Access can depend on your account and model permissions. Set `GROQ_MODEL` to an available JSON-capable Groq text model if your account requires a different model.
+The selected default, `openai/gpt-oss-20b`, is listed in [Groq's supported models](https://console.groq.com/docs/models). Access can depend on your account and model permissions. Set `GROQ_MODEL` to an available JSON-capable Groq text model if your account requires a different model.
 
-The service uses `instructor.from_groq(AsyncGroq(...), mode=instructor.Mode.JSON)` and passes `QuizSchema` directly as `response_model`. The installed Instructor integration accepts this mode and requests JSON output; Pydantic validators reject invalid or ambiguous structure. See [Instructor's Groq integration](https://python.useinstructor.com/integrations/groq/). SDK retries are disabled, and Instructor is allowed two retries (at most three attempts). Each provider request has a 20-second timeout; the entire generation has a 45-second deadline by default. The frontend aborts after 60 seconds. If increasing the backend deadline, increase the frontend timeout accordingly.
+The service uses `instructor.from_groq(AsyncGroq(...), mode=instructor.Mode.JSON)` and passes a Pydantic batch model containing `QuizSchema` items as `response_model`. Its array has both minimum and maximum length set to the requested count. Normalized duplicate question wording is rejected. One provider completion generates the full batch; the output-token budget scales with the count. See [Instructor's Groq integration](https://python.useinstructor.com/integrations/groq/). SDK retries are disabled, and Instructor is allowed two retries (at most three attempts). Each provider request has a 20-second timeout; the entire generation has a 45-second deadline by default. The frontend aborts after 60 seconds. If increasing the backend deadline, increase the frontend timeout accordingly.
 
 Without a key, `/api/health` still works and quiz generation returns a clear 503 configuration error. Provider failures never produce a fabricated quiz.
 
 ## API documentation
 
-Interactive API documentation: [http://localhost:8000/docs](http://localhost:8000/docs). All request bodies are JSON; there are no upload or URL-ingestion endpoints. Markdown is processed as educational text, not rendered as HTML. Links in pasted content are never fetched.
+Interactive API documentation: [http://localhost:8001/docs](http://localhost:8001/docs). All request bodies are JSON; there are no upload or URL-ingestion endpoints. Markdown is processed as educational text, not rendered as HTML. Links in pasted content are never fetched.
 
 ### `GET /api/health`
 
@@ -133,12 +135,12 @@ Returns `200 {"status":"ok"}` without contacting Groq. This reports application 
 ### `POST /api/quiz/generate`
 
 ```json
-{"text":"Gradient descent minimizes a loss function by following the negative gradient."}
+{"text":"Paste educational source material here, with enough detail for your selected number of questions.","question_count":10}
 ```
 
-Surrounding whitespace is stripped. The result must contain 20–12,000 Unicode code points. Non-string text, missing text, and extra fields are rejected.
+Surrounding whitespace is stripped. The source must contain 20–12,000 Unicode code points. `question_count` must be a JSON integer from 5 to 20; it defaults to 5 when omitted. Strings, booleans, fractions, and counts outside the range are rejected before calling Groq. Non-string text, missing text, and extra fields are also rejected.
 
-Example response shape (illustrative values, not a live inference result):
+The response is an object with a `questions` array containing exactly `question_count` entries. **Each question entry** has this shape (illustrative values, not a live inference result):
 
 ```json
 {
@@ -153,7 +155,7 @@ Example response shape (illustrative values, not a live inference result):
 }
 ```
 
-Exactly four options are shuffled on the server using system randomness. All IDs are random UUIDs unrelated to correctness or answer positions. No correct-answer field is returned. Instructor's internal schema requires one nonempty question, one nonempty correct answer, and exactly three nonempty distractors, with case-folded and whitespace-normalized distinct answers. Each generated field is bounded to 1,000 characters.
+Each question has its own `quiz_id`, and exactly four options shuffled on the server using system randomness. All IDs are random UUIDs unrelated to correctness or answer positions. No correct-answer field is returned for any question. Each `QuizSchema` item requires a nonempty question and correct answer, plus exactly three nonempty distractors, with case-folded and whitespace-normalized distinct answers. Each generated field is bounded to 1,000 characters. The full batch is stored atomically: insufficient capacity produces 503 without retaining a partial quiz.
 
 ### `POST /api/quiz/submit`
 
@@ -172,7 +174,7 @@ Exactly four options are shuffled on the server using system randomness. All IDs
 }
 ```
 
-Grading verifies UUID syntax, quiz existence, expiry, option membership, and correctness without calling the LLM. The **first valid answer is final**. Repeating that same answer returns the same result until expiry, making network retries safe. Submitting a different answer after grading returns 409. An invalid option never consumes the attempt or reveals the answer.
+Submit one question at a time using that question's `quiz_id`. Grading verifies UUID syntax, question existence, expiry, option membership, and correctness without calling the LLM. The **first valid answer to each question is final**. Repeating that same answer returns the same result until expiry, making network retries safe. Submitting a different answer after grading returns 409. An invalid option never consumes the attempt or reveals the answer. Grading one question does not reveal answers to the others. The frontend retains each question's selection/result and calculates a final score from the backend grading results.
 
 ### Error contract
 
@@ -182,7 +184,7 @@ Grading verifies UUID syntax, quiz existence, expiry, option membership, and cor
 
 | Status | Meaning |
 | --- | --- |
-| 422 | Invalid body, text bounds, UUID syntax, or option membership |
+| 422 | Invalid body, text bounds, question count, UUID syntax, or option membership |
 | 404 | Unknown quiz, or an expired quiz already removed during cleanup |
 | 409 | A different answer was submitted after grading |
 | 410 | Quiz has expired and its record is still retained |
@@ -206,7 +208,7 @@ uv run --frozen ruff check app tests
 uv run --frozen ruff format --check app tests
 ```
 
-Backend coverage includes validation bounds, Markdown, strict schemas, normalized duplicates, shuffled UUID options, answer-key security, grading, idempotency, concurrency, expiry and capacity, provider authentication/rate limits/timeouts/network errors, malformed output, total deadlines, missing configuration, and CORS. The transport tests use the real SDK and Instructor parser with `httpx.MockTransport` to verify JSON mode and bounded validation retries.
+Backend coverage includes question counts at 5 and 20, exact batch lengths, invalid count types and bounds, normalized duplicate questions/answers, atomic batch storage, Markdown, shuffled UUID options, answer-key security, grading, idempotency, concurrency, expiry/capacity, provider failures, total deadlines, missing configuration, and CORS. Transport tests use the real SDK and Instructor parser with `httpx.MockTransport` to verify JSON mode and bounded validation retries.
 
 ```powershell
 cd E:\game\frontend
@@ -218,7 +220,7 @@ npm run build
 npm audit
 ```
 
-Frontend tests cover text input, validation, loading, duplicate request guards, API contracts, timeouts, four options in server order, selection, grading, correct and incorrect feedback, failure recovery, and source retention. `npm run preview` serves the production build for local inspection.
+Frontend tests cover the 5–20 selector, requested count propagation, text validation, loading, duplicate guards, API contracts, timeouts, option order, grading, previous/next navigation, retained selections, final scores, error recovery, and source/count retention for another quiz. `npm run preview` serves the production build for local inspection.
 
 `.github/workflows/ci.yml` runs backend tests and Ruff on Python 3.12/3.13 and frontend tests, lint, type checking, and build on Node 24. It needs no secrets and will run after manual publication. Its remote execution is not verified until then.
 
@@ -262,18 +264,19 @@ README.md
 ## Limitations
 
 - No database or user authentication; use locally. Public hosting needs deployment-specific access controls and request limits.
-- Quiz storage is process-local and bounded to 1,000 records by default. Records contain UTC creation/expiry timestamps and expire after 30 minutes. Restarting loses every quiz. A lock protects mutations within one process, not across workers.
+- Quiz storage is process-local and bounded to 1,000 question records by default; each generated quiz consumes 5–20 records. Records contain UTC creation/expiry timestamps and expire after 30 minutes. Restarting loses every quiz. A lock protects mutations within one process, not across workers.
 - Expired records are removed on the next creation, so their IDs return 404 after cleanup and 410 while still retained. A full store returns 503; capacity is not an inference quota and does not prevent upstream calls.
 - There is no visual skill tree, teaching persona, learning persistence, PDF/file/URL ingestion, mastery assessment, XP, or account system.
 - Input and structured output constraints reduce invalid responses but cannot guarantee that a generated question is factually correct or pedagogically useful.
-- Live Groq inference remains pending until a valid key is supplied. Automated provider output is simulated and explicitly confined to tests.
+- Longer quizzes need source material with enough distinct ideas. Sparse text may lead to repetitive questions or a validation error after bounded retries; the application never fills missing questions with fake content.
+- Live Groq generation and grading were verified with `openai/gpt-oss-20b`. Availability depends on the configured account; an unavailable model returns configuration guidance. Automated provider output remains simulated and explicitly confined to tests.
 - This private project has an all-rights-reserved notice; no open-source license has been selected.
 
 ## Roadmap
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1 | Core Validation Loop | Implemented; automated checks verified, live Groq acceptance pending |
+| 1 | Core Validation Loop | Complete; automated checks and live Groq generation/grading verified |
 | 2 | Persona Injector | Planned |
 | 3 | Graph Architect | Planned |
 | 4 | Persistence & Polish | Planned |

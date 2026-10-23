@@ -12,16 +12,39 @@ async def test_generate_public_response(client, app):
     response = await client.post("/api/quiz/generate", json={"text": f"  {SOURCE}\n"})
     assert response.status_code == 200
     data = response.json()
-    assert set(data) == {"quiz_id", "question", "options"}
-    assert len(data["options"]) == 4
-    assert len({option["id"] for option in data["options"]}) == 4
-    UUID(data["quiz_id"])
-    for option in data["options"]:
-        UUID(option["id"])
-        assert set(option) == {"id", "text"}
+    assert set(data) == {"questions"}
+    assert len(data["questions"]) == 5
+    assert len({question["quiz_id"] for question in data["questions"]}) == 5
+    for question in data["questions"]:
+        assert set(question) == {"quiz_id", "question", "options"}
+        assert len(question["options"]) == 4
+        assert len({option["id"] for option in question["options"]}) == 4
+        UUID(question["quiz_id"])
+        for option in question["options"]:
+            UUID(option["id"])
+            assert set(option) == {"id", "text"}
     assert "correct_answer" not in response.text
     assert "correct_option_id" not in response.text
-    app.state.llm_service.generate.assert_awaited_once_with(SOURCE)
+    app.state.llm_service.generate.assert_awaited_once_with(SOURCE, 5)
+
+
+@pytest.mark.parametrize("count", [5, 12, 20])
+async def test_requested_question_count(client, app, count):
+    response = await client.post(
+        "/api/quiz/generate", json={"text": SOURCE, "question_count": count}
+    )
+    assert response.status_code == 200
+    assert len(response.json()["questions"]) == count
+    app.state.llm_service.generate.assert_awaited_once_with(SOURCE, count)
+
+
+@pytest.mark.parametrize("count", [0, 1, 4, 21, 5.5, "5", True, None])
+async def test_invalid_question_count_never_calls_provider(client, app, count):
+    response = await client.post(
+        "/api/quiz/generate", json={"text": SOURCE, "question_count": count}
+    )
+    assert response.status_code == 422
+    app.state.llm_service.generate.assert_not_called()
 
 
 @pytest.mark.parametrize("text", ["", "  \n\t", "x" * 19, "x" * 12001])

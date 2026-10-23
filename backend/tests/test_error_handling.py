@@ -65,7 +65,7 @@ async def test_provider_failures_are_safe(client, app, error, status, code):
     assert "test-only" not in response.text
 
 
-@pytest.mark.parametrize("key,model", [("", "llama-3.3-70b-versatile"), ("test-only", "")])
+@pytest.mark.parametrize("key,model", [("", "openai/gpt-oss-20b"), ("test-only", "")])
 async def test_missing_configuration(key, model):
     app = create_app(Settings(_env_file=None, groq_api_key=key, groq_model=model))
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:

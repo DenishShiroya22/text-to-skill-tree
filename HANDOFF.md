@@ -4,9 +4,9 @@ All source files are written locally in `E:\game` for manual review and publicat
 
 ## Implementation and architecture
 
-The React/TypeScript/Vite/Tailwind interface and Zustand store implement text entry, generation, selection, grading, success/failure feedback, retry, and another question using retained source text. The Fetch service handles network failures, deadlines, structured API errors, and malformed responses.
+The React/TypeScript/Vite/Tailwind interface and Zustand store implement text entry, a 5–20 question selector (default 5), batch generation, per-question selection/grading, previous/next navigation, progress, final score, and another quiz using retained source text and count. The Fetch service handles network failures, deadlines, structured API errors, and malformed or incorrectly sized batches.
 
-FastAPI validates source text with Pydantic, calls the Groq SDK through Instructor with `QuizSchema` as its response model, and returns one question with four shuffled, opaque option IDs. A bounded in-memory store retains correctness and timestamps. Locked server-side grading verifies expiry and option membership and reveals the answer only after submission. The first answer is final; resubmitting the same answer is idempotent, while changing it returns 409.
+FastAPI validates source text and an integer question count from 5 through 20. It calls Groq through Instructor with an exact-length Pydantic batch model containing `QuizSchema` items, rejects normalized duplicate questions, and returns a `questions` array. Every question has four shuffled opaque option IDs and its own `quiz_id`. A bounded store retains correctness/timestamps and inserts the whole batch atomically. Grading is independent per question; the first answer is final, identical retries are idempotent, and changed answers return 409.
 
 The real SDK and Instructor parser are exercised through a simulated HTTP transport. Normal application execution has no fake provider mode or fallback quiz.
 
@@ -14,12 +14,12 @@ The real SDK and Instructor parser are exercised through a simulated HTTP transp
 
 | Check | Command / method | Result |
 | --- | --- | --- |
-| Backend tests | `uv run --frozen pytest -q` from `backend` | 58 passed; external provider HTTP is simulated |
+| Backend tests | `uv run --frozen pytest -q` from `backend` | 75 passed; external provider HTTP is simulated |
 | Python lint | `ruff check app tests` | Passed |
 | Python formatting | `ruff format --check app tests` | Passed |
 | Dependency lock | `uv lock --check --offline` | Passed |
 | Frozen Python install | `uv sync --frozen --offline` | Passed |
-| Frontend tests | `npm test` | 20 passed across 3 files |
+| Frontend tests | `npm test` | 25 passed across 3 files |
 | TypeScript | `npm run typecheck` | Passed |
 | ESLint | `npm run lint` | Passed |
 | Production build | `npm run build` | Passed with Vite 8.3.5 |
@@ -27,7 +27,7 @@ The real SDK and Instructor parser are exercised through a simulated HTTP transp
 | Dependency audit | npm install audit / `npm audit` | 0 reported frontend vulnerabilities |
 | CI configuration | YAML parsing plus trigger/permission/job-shape validation | Passed; action references checked against upstream documentation |
 | Backend HTTP smoke | Uvicorn on `127.0.0.1:8001` | Health returned 200; generation returned the expected 503 configuration error |
-| Browser integration | React → real local FastAPI with missing key | Expected configuration error shown; source retained |
+| Browser integration | React → local FastAPI → Instructor/Groq → grading | Live batch of 20 questions generated; first answer graded and navigation to question 2 verified at `http://127.0.0.1:5173` |
 | Responsive inspection | Desktop, 768px tablet, 390px and 320px mobile | Layout inspected; minimum-width overflow corrected and rechecked |
 | Source review | Credential-pattern and unwanted attribution scan | No matching credentials or unwanted attribution in project artifacts |
 | Source export | ZIP integrity, inventory comparison, per-file SHA-256 verification | 54 source files plus manifest; verified |
@@ -108,7 +108,7 @@ cd E:\game\backend
 uv sync --frozen --python 3.13
 Copy-Item .env.example .env
 # Edit .env and supply GROQ_API_KEY.
-uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
 In the frontend terminal:
@@ -120,7 +120,7 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:5173`. If port 8000 is occupied, choose port 8001 for Uvicorn and set `VITE_API_BASE_URL=http://localhost:8001` in `frontend/.env` before restarting Vite. Keep `FRONTEND_ORIGIN=http://localhost:5173` when accessing that exact frontend origin.
+Open `http://localhost:5173` or `http://127.0.0.1:5173`. Both local hostnames are explicitly allowed on the configured frontend port. The backend uses port 8001 and `frontend/.env` sets `VITE_API_BASE_URL=http://localhost:8001`; the frontend fallback and environment example use the same port. If changing the backend port, update that environment variable and restart Vite.
 
 Do not repeat `Copy-Item` over an environment file that you have already configured. No real `.env` file is included in the handoff.
 
@@ -169,13 +169,13 @@ These commands have not been executed as part of implementation. The initializat
 
 ## Remaining limitations and acceptance
 
-- **Live Groq inference is unverified:** no API key was available. Supply a valid backend key and generate/grade a question to finish live acceptance. All successful inference in automated verification uses simulated provider responses.
+- **Live Groq inference is verified:** after a key was configured, the original model returned `model_not_found` for this account. Switching to the account-accessible `openai/gpt-oss-20b` enabled real generation and successful browser grading. The API key was preserved and is excluded from source exports. Automated tests continue to simulate provider responses.
 - **GitHub Actions execution is unverified:** the workflow has been added and statically validated, but can only run after manual publication. Local execution used Windows/Python 3.13; the workflow also targets Linux/Python 3.12.
 - The backend intentionally supports only one process, with no database, authentication, or progress persistence. Quizzes are lost on restart and expire after 30 minutes by default. Detailed capacity and expiry semantics are documented in the README.
 - Questions are structurally validated but educational accuracy still needs human judgment. No skill graph, teaching personas, file/URL ingestion, or other future-phase features are implemented.
 - The private project retains an all-rights-reserved notice until its owner chooses a different license.
 
-All implementation and local automated verification requirements are satisfied. Phase 1 live-provider acceptance remains pending; it is not represented as a completed live validation.
+All implementation and local automated verification requirements are satisfied, including live generation and grading. Remote CI execution remains a separate verification step after manual publication.
 
 ## Phase 2 readiness
 

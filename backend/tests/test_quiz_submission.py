@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from app.errors import AppError
-from app.services.quiz_service import create_public_quiz
+from app.services.quiz_service import create_public_quiz, create_public_quizzes
 from app.storage.quiz_store import QuizStore
 
 
@@ -108,3 +108,11 @@ def test_concurrent_submissions_only_allow_first_answer(sample_quiz):
     with ThreadPoolExecutor(max_workers=4) as executor:
         results = list(executor.map(submit, quiz.options))
     assert sum(result is not None for result in results) == 1
+
+
+def test_batch_storage_is_atomic_when_capacity_is_insufficient(sample_batch):
+    store = QuizStore(capacity=4)
+    with pytest.raises(AppError) as error:
+        create_public_quizzes(sample_batch, store)
+    assert error.value.status == 503
+    assert store._quizzes == {}

@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { characterCount, MAX_TEXT_LENGTH, useQuizStore, validateText } from '../store/quizStore'
+import { characterCount, MAX_QUESTION_COUNT, MIN_QUESTION_COUNT, MAX_TEXT_LENGTH, useQuizStore, validateText } from '../store/quizStore'
 import { Icon } from './Icon'
 
 const EXAMPLE = `## How plants turn sunlight into energy\n\nPhotosynthesis is the process by which plants convert light energy into chemical energy. Chlorophyll, a green pigment in chloroplasts, absorbs sunlight. Plants use this energy to combine carbon dioxide and water into glucose, releasing oxygen as a byproduct. Glucose provides the energy and building material a plant needs to grow.`
 
 export function SourceEditor() {
-  const { text, quiz, status, setText, generateQuiz, resetQuiz } = useQuizStore()
+  const { text, quiz, status, questionCount, setQuestionCount, setText, generateQuiz, resetQuiz } = useQuizStore()
   const [touched, setTouched] = useState(false)
   const generating = status === 'generating'
   const locked = !!quiz || generating || status === 'submitting'
@@ -26,10 +26,16 @@ export function SourceEditor() {
         aria-describedby="source-hint source-count source-validation" aria-invalid={!!validation} spellCheck="false" />
       <div className="editor-meta"><span id="source-hint">20–12,000 characters · Plain text or Markdown</span><span id="source-count" className={characterCount(text.trim()) > MAX_TEXT_LENGTH ? 'text-rose-300' : ''}>{characterCount(text).toLocaleString()} / 12,000</span></div>
       <p id="source-validation" className="validation">{validation && !locked ? validation : '\u00a0'}</p>
+      <div className="question-count-control">
+        <div><label htmlFor="question-count" className="field-label">Number of questions</label><p id="question-count-hint">Choose 5–20 questions for your quiz.</p></div>
+        <select id="question-count" value={questionCount} disabled={locked} aria-describedby="question-count-hint" onChange={(event) => setQuestionCount(Number(event.target.value))}>
+          {Array.from({ length: MAX_QUESTION_COUNT - MIN_QUESTION_COUNT + 1 }, (_, index) => MIN_QUESTION_COUNT + index).map((count) => <option key={count} value={count}>{count} questions</option>)}
+        </select>
+      </div>
       <button className="primary-button w-full" type="button" disabled={locked || !!validateText(text)} onClick={() => void generateQuiz()}>
         {generating ? <><span className="spinner" /> Creating your challenge…</> : <><Icon name="spark" /> Generate Quiz <Icon name="arrow" /></>}
       </button>
-      <p className="privacy-note">Your content is sent to Groq to create your question.</p>
+      <p className="privacy-note">Your content is sent to Groq to create your questions.</p>
     </div>
     <div className="source-footnote"><span className="small-dot" /> A little reading. A moment of recall. Lasting understanding.</div>
   </section>

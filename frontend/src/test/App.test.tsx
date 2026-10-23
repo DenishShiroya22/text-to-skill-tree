@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { initialState, useQuizStore } from '../store/quizStore'
-import { quiz, response, source } from './fixtures'
+import { quiz, quizSet, response, source } from './fixtures'
 
 const fetchMock = vi.fn<typeof fetch>()
 beforeEach(() => {
@@ -56,18 +56,18 @@ describe('learning workspace', () => {
     await user.click(screen.getByRole('button', { name: 'Generate Quiz' }))
     expect(screen.getByRole('button', { name: /Creating your challenge/ })).toBeDisabled()
     expect(screen.getByRole('textbox')).toBeDisabled()
-    expect(screen.getByText('A good question is taking shape.')).toBeVisible()
+    expect(screen.getByText('Your questions are taking shape.')).toBeVisible()
     await act(async () => { await useQuizStore.getState().generateQuiz() })
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    await act(async () => { resolve(response(quiz)) })
+    await act(async () => { resolve(response(quizSet())) })
     expect(await screen.findAllByRole('radio')).toHaveLength(4)
     expect(screen.getByRole('heading', { name: quiz.question })).toHaveFocus()
   })
 
   it('preserves option order and IDs, selects only one answer, and shows correct feedback', async () => {
-    fetchMock.mockResolvedValueOnce(response(quiz)).mockResolvedValueOnce(response({
+    fetchMock.mockResolvedValueOnce(response(quizSet())).mockResolvedValueOnce(response({
       is_correct: true, correct_option_id: quiz.options[1].id, message: 'Excellent! Your answer is correct.',
-    })).mockResolvedValueOnce(response(quiz))
+    })).mockResolvedValueOnce(response(quizSet()))
     const user = await generate()
     const radios = screen.getAllByRole('radio')
     expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual(quiz.options.map((o) => o.id))
@@ -83,14 +83,16 @@ describe('learning workspace', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1]!.body as string)).toEqual({
       quiz_id: quiz.quiz_id, selected_option_id: quiz.options[1].id,
     })
-    await user.click(screen.getByRole('button', { name: 'Generate Another Quiz' }))
-    await waitFor(() => expect(screen.getAllByRole('radio')[1]).not.toBeChecked())
+    await user.click(screen.getByRole('button', { name: 'Next Question' }))
+    expect(screen.getByText('QUESTION 2 OF 5')).toBeVisible()
+    expect(screen.getAllByRole('radio')[1]).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Previous Question' }))
+    expect(screen.getAllByRole('radio')[1]).toBeChecked()
     expect(screen.getByRole('textbox')).toHaveValue(source)
-    expect(JSON.parse(fetchMock.mock.calls[2][1]!.body as string)).toEqual({ text: source })
   })
 
   it('shows helpful incorrect feedback and highlights the correct answer', async () => {
-    fetchMock.mockResolvedValueOnce(response(quiz)).mockResolvedValueOnce(response({
+    fetchMock.mockResolvedValueOnce(response(quizSet())).mockResolvedValueOnce(response({
       is_correct: false, correct_option_id: quiz.options[1].id,
       message: 'Not quite. Review the highlighted answer and try another question.',
     }))
@@ -105,7 +107,7 @@ describe('learning workspace', () => {
 
   it('shows grading loading and prevents duplicate grading', async () => {
     let resolve!: (response: Response) => void
-    fetchMock.mockResolvedValueOnce(response(quiz)).mockImplementationOnce(() => new Promise((done) => { resolve = done }))
+    fetchMock.mockResolvedValueOnce(response(quizSet())).mockImplementationOnce(() => new Promise((done) => { resolve = done }))
     const user = await generate()
     await user.click(screen.getAllByRole('radio')[1])
     await user.click(screen.getByRole('button', { name: 'Submit Answer' }))
@@ -118,7 +120,7 @@ describe('learning workspace', () => {
 
   it('shows API errors and allows retry without losing the source', async () => {
     fetchMock.mockResolvedValueOnce(response({ error: { code: 'provider_rate_limit', message: 'Please try again later.' } }, 429))
-      .mockResolvedValueOnce(response(quiz))
+      .mockResolvedValueOnce(response(quizSet()))
     const user = userEvent.setup()
     render(<App />)
     await user.type(screen.getByRole('textbox'), source)
@@ -132,7 +134,7 @@ describe('learning workspace', () => {
   })
 
   it('retains the chosen answer after a grading network error and permits retry', async () => {
-    fetchMock.mockResolvedValueOnce(response(quiz)).mockRejectedValueOnce(new TypeError('network'))
+    fetchMock.mockResolvedValueOnce(response(quizSet())).mockRejectedValueOnce(new TypeError('network'))
       .mockResolvedValueOnce(response({ is_correct: true, correct_option_id: quiz.options[1].id, message: 'Correct.' }))
     const user = await generate()
     await user.click(screen.getAllByRole('radio')[1])
@@ -144,12 +146,56 @@ describe('learning workspace', () => {
   })
 
   it('resets the quiz and keeps the original educational text editable', async () => {
-    fetchMock.mockResolvedValueOnce(response(quiz))
+    fetchMock.mockResolvedValueOnce(response(quizSet()))
     const user = await generate()
     await user.click(screen.getByRole('button', { name: /Edit source/ }))
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
     expect(screen.getByRole('textbox')).toHaveValue(source)
     expect(screen.getByRole('textbox')).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Generate Quiz' })).toBeEnabled()
+  })
+
+  it('offers every question count from 5 through 20 and submits the selected count', async () => {
+    fetchMock.mockResolvedValueOnce(response(quizSet(20)))
+    const user = userEvent.setup()
+    render(<App />)
+    const selector = screen.getByRole('combobox', { name: 'Number of questions' })
+    expect(selector).toHaveValue('5')
+    expect(screen.getAllByRole('option').map((option) => (option as HTMLOptionElement).value))
+      .toEqual(Array.from({ length: 16 }, (_, index) => String(index + 5)))
+    await user.selectOptions(selector, '20')
+    await user.type(screen.getByRole('textbox'), source)
+    await user.click(screen.getByRole('button', { name: 'Generate Quiz' }))
+    expect(await screen.findByText('QUESTION 1 OF 20')).toBeVisible()
+    expect(selector).toBeDisabled()
+    expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toEqual({ text: source, question_count: 20 })
+    await user.click(screen.getByRole('button', { name: /Edit source/ }))
+    expect(selector).toHaveValue('20')
+    expect(selector).toBeEnabled()
+  })
+
+  it('grades all questions, shows a final score, and retains the source and count for another quiz', async () => {
+    const set = quizSet()
+    fetchMock.mockResolvedValueOnce(response(set))
+    set.questions.forEach((question, index) => fetchMock.mockResolvedValueOnce(response({
+      is_correct: index !== 0, correct_option_id: question.options[1].id,
+      message: index === 0 ? 'Review the correct answer.' : 'Excellent! Your answer is correct.',
+    })))
+    fetchMock.mockResolvedValueOnce(response(set))
+    const user = await generate()
+    for (let index = 0; index < 5; index++) {
+      expect(screen.getByText(`QUESTION ${index + 1} OF 5`)).toBeVisible()
+      await user.click(screen.getAllByRole('radio')[index === 0 ? 0 : 1])
+      await user.click(screen.getByRole('button', { name: 'Submit Answer' }))
+      await screen.findByText(index === 0 ? 'Every attempt is a step forward.' : 'That’s knowledge taking root.')
+      if (index < 4) await user.click(screen.getByRole('button', { name: 'Next Question' }))
+    }
+    expect(screen.getByText('Quiz complete')).toBeVisible()
+    expect(screen.getByText('4 of 5')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Generate Another Quiz' }))
+    await waitFor(() => expect(screen.getByText('QUESTION 1 OF 5')).toBeVisible())
+    expect(screen.getAllByRole('radio')[0]).not.toBeChecked()
+    expect(screen.getByRole('textbox')).toHaveValue(source)
+    expect(JSON.parse(fetchMock.mock.calls[6][1]!.body as string)).toEqual({ text: source, question_count: 5 })
   })
 })

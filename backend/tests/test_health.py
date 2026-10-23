@@ -1,5 +1,6 @@
 from httpx import ASGITransport, AsyncClient
 
+from app.config import Settings
 from app.main import create_app
 
 
@@ -19,8 +20,13 @@ async def test_invalid_environment_does_not_break_health(monkeypatch):
         assert response.status_code == 503
 
 
-async def test_cors_only_accepts_configured_origin(client):
-    for origin, allowed in [("http://localhost:5173", True), ("https://other.test", False)]:
+async def test_cors_only_accepts_configured_origin_and_local_alias(client):
+    for origin, allowed in [
+        ("http://localhost:5173", True),
+        ("http://127.0.0.1:5173", True),
+        ("http://127.0.0.1:5174", False),
+        ("https://other.test", False),
+    ]:
         response = await client.options(
             "/api/quiz/generate",
             headers={
@@ -30,3 +36,13 @@ async def test_cors_only_accepts_configured_origin(client):
             },
         )
         assert (response.headers.get("access-control-allow-origin") == origin) is allowed
+
+
+def test_cors_alias_is_limited_to_loopback_hosts():
+    assert Settings(_env_file=None, frontend_origin="https://learn.example.com").cors_origins == [
+        "https://learn.example.com",
+    ]
+    assert Settings(_env_file=None, frontend_origin="http://127.0.0.1:5173").cors_origins == [
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+    ]

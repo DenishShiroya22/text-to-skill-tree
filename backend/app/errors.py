@@ -30,7 +30,8 @@ def register_error_handlers(app: FastAPI) -> None:
         return error_response(
             422,
             "invalid_request",
-            "Check your request. Text must contain 20–12,000 characters; IDs must be valid UUIDs.",
+            "Check your request. Text must contain 20–12,000 characters, question_count must be "
+            "a whole number from 5 to 20, and IDs must be valid UUIDs.",
         )
 
     @app.exception_handler(HTTPException)

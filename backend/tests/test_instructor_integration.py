@@ -20,7 +20,7 @@ def completion(content: str) -> dict:
         "id": "chat-test",
         "object": "chat.completion",
         "created": 1,
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-20b",
         "choices": [
             {
                 "index": 0,
@@ -45,20 +45,20 @@ async def run_with_transport(handler, settings=None):
         return await LLMService(settings).generate(SOURCE)
 
 
-async def test_real_instructor_and_sdk_validate_quiz(sample_quiz):
+async def test_real_instructor_and_sdk_validate_quiz(sample_batch):
     requests = []
 
     def handler(request):
         body = json.loads(request.content)
         requests.append(body)
-        assert body["model"] == "llama-3.3-70b-versatile"
+        assert body["model"] == "openai/gpt-oss-20b"
         assert body["temperature"] == 0.2
         assert body["response_format"]["type"] == "json_object"
         assert SOURCE in str(body["messages"])
-        return httpx.Response(200, json=completion(sample_quiz.model_dump_json()))
+        return httpx.Response(200, json=completion(sample_batch.model_dump_json()))
 
     generated = await run_with_transport(handler)
-    assert generated.model_dump() == sample_quiz.model_dump()
+    assert generated.model_dump() == sample_batch.model_dump()
     assert len(requests) == 1
 
 
@@ -114,12 +114,32 @@ async def test_total_generation_deadline():
     assert error.value.status == 504
 
 
-async def test_api_to_instructor_to_store_and_grading_round_trip(sample_quiz):
+async def test_unavailable_model_gives_configuration_feedback():
+    def handler(request):
+        return httpx.Response(
+            404,
+            json={
+                "error": {
+                    "message": "private provider details",
+                    "code": "model_not_found",
+                }
+            },
+        )
+
+    with pytest.raises(AppError) as error:
+        await run_with_transport(handler)
+    assert error.value.status == 503
+    assert error.value.code == "provider_model_unavailable"
+    assert "GROQ_MODEL" in error.value.message
+    assert "private" not in error.value.message
+
+
+async def test_api_to_instructor_to_store_and_grading_round_trip(sample_batch):
     calls = []
 
     def handler(request):
         calls.append(request)
-        return httpx.Response(200, json=completion(sample_quiz.model_dump_json()))
+        return httpx.Response(200, json=completion(sample_batch.model_dump_json()))
 
     settings = Settings(_env_file=None, groq_api_key="test-only")
     app = create_app(settings)
@@ -136,11 +156,14 @@ async def test_api_to_instructor_to_store_and_grading_round_trip(sample_quiz):
         with patch("app.services.llm_service.AsyncGroq", return_value=sdk):
             generated = await client.post("/api/quiz/generate", json={"text": SOURCE})
         assert generated.status_code == 200
-        quiz = generated.json()
-        assert "correct_answer" not in quiz
-        assert "correct_option_id" not in quiz
+        assert "correct_answer" not in generated.text
+        assert "correct_option_id" not in generated.text
+        assert len(generated.json()["questions"]) == 5
+        quiz = generated.json()["questions"][0]
         assert len(quiz["options"]) == 4
-        correct = next(o for o in quiz["options"] if o["text"] == sample_quiz.correct_answer)
+        correct = next(
+            o for o in quiz["options"] if o["text"] == sample_batch.questions[0].correct_answer
+        )
         graded = await client.post(
             "/api/quiz/submit",
             json={

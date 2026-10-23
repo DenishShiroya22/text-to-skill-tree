@@ -23,3 +23,14 @@ it('cannot grade without a quiz or selection', async () => {
   expect(useQuizStore.getState().selectedOptionId).toBeNull()
   expect(useQuizStore.getState().status).toBe('idle')
 })
+
+it('rejects question counts outside the whole-number 5–20 range', () => {
+  for (const count of [1, 4, 21, 5.5, Number.NaN]) {
+    useQuizStore.getState().setQuestionCount(count)
+    expect(useQuizStore.getState().questionCount).toBe(5)
+  }
+  useQuizStore.getState().setQuestionCount(20)
+  expect(useQuizStore.getState().questionCount).toBe(20)
+  useQuizStore.getState().resetQuiz()
+  expect(useQuizStore.getState().questionCount).toBe(20)
+})
