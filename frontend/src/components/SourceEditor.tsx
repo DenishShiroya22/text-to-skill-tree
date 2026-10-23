@@ -1,0 +1,36 @@
+import { useState } from 'react'
+import { characterCount, MAX_TEXT_LENGTH, useQuizStore, validateText } from '../store/quizStore'
+import { Icon } from './Icon'
+
+const EXAMPLE = `## How plants turn sunlight into energy\n\nPhotosynthesis is the process by which plants convert light energy into chemical energy. Chlorophyll, a green pigment in chloroplasts, absorbs sunlight. Plants use this energy to combine carbon dioxide and water into glucose, releasing oxygen as a byproduct. Glucose provides the energy and building material a plant needs to grow.`
+
+export function SourceEditor() {
+  const { text, quiz, status, setText, generateQuiz, resetQuiz } = useQuizStore()
+  const [touched, setTouched] = useState(false)
+  const generating = status === 'generating'
+  const locked = !!quiz || generating || status === 'submitting'
+  const validation = touched ? validateText(text) : null
+  return <section className="panel source-panel" aria-labelledby="source-title">
+    <div className="panel-heading">
+      <div className="flex items-center gap-3"><span className="step-number">01</span><h2 id="source-title">Your source material</h2></div>
+      <span className="tiny-tag">TEXT / MARKDOWN</span>
+    </div>
+    <div className="editor-body">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <label htmlFor="source" className="field-label">What are you learning today?</label>
+        {!locked && <button className="text-button" type="button" onClick={() => { setText(EXAMPLE); setTouched(false) }}>Try an example <span aria-hidden="true">↗</span></button>}
+        {quiz && <button className="text-button" type="button" disabled={status === 'submitting'} onClick={resetQuiz}>Edit source <span aria-hidden="true">↗</span></button>}
+      </div>
+      <textarea id="source" value={text} disabled={locked} onChange={(event) => setText(event.target.value)} onBlur={() => setTouched(true)}
+        placeholder={'Paste a passage, lecture notes, or a concept you want to understand…\n\nFor example: Gradient descent is an optimization algorithm that minimizes a loss function by iteratively adjusting parameters in the direction of the negative gradient.'}
+        aria-describedby="source-hint source-count source-validation" aria-invalid={!!validation} spellCheck="false" />
+      <div className="editor-meta"><span id="source-hint">20–12,000 characters · Plain text or Markdown</span><span id="source-count" className={characterCount(text.trim()) > MAX_TEXT_LENGTH ? 'text-rose-300' : ''}>{characterCount(text).toLocaleString()} / 12,000</span></div>
+      <p id="source-validation" className="validation">{validation && !locked ? validation : '\u00a0'}</p>
+      <button className="primary-button w-full" type="button" disabled={locked || !!validateText(text)} onClick={() => void generateQuiz()}>
+        {generating ? <><span className="spinner" /> Creating your challenge…</> : <><Icon name="spark" /> Generate Quiz <Icon name="arrow" /></>}
+      </button>
+      <p className="privacy-note">Your content is sent to Groq to create your question.</p>
+    </div>
+    <div className="source-footnote"><span className="small-dot" /> A little reading. A moment of recall. Lasting understanding.</div>
+  </section>
+}
