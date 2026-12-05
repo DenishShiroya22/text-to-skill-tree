@@ -1,0 +1,491 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "gradient",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "Which statement best describes how the learning rate affects the size of parameter updates and the convergence behavior of gradient descent?",
+          "options": [
+            {
+              "id": "A",
+              "text": "A larger learning rate always leads to faster convergence because each update moves the parameters further toward the optimum.",
+              "rationale": "Incorrect: a large step can overshoot the minimum and cause divergence.",
+              "misconception": "A large learning rate always speeds up training",
+              "selection_reason": "Learners may think more progress equals faster training"
+            },
+            {
+              "id": "B",
+              "text": "A smaller learning rate guarantees convergence to the global minimum regardless of the loss surface.",
+              "rationale": "Incorrect: a small step may converge slowly and still get trapped in a local minimum.",
+              "misconception": "More updates always fix a large step size",
+              "selection_reason": "Learners may believe extra iterations compensate for large steps"
+            },
+            {
+              "id": "C",
+              "text": "A larger learning rate increases the step size, which can cause overshooting and failure to converge, while a smaller rate reduces step size, leading to slower but more stable progress.",
+              "rationale": "Correct: matches evidence that high rates overshoot and low rates slow convergence.",
+              "misconception": null,
+              "selection_reason": "Directly reflects the cause‑effect relationship described in the plan"
+            },
+            {
+              "id": "D",
+              "text": "The learning rate only affects the speed of convergence but not the final value of the parameters.",
+              "rationale": "Incorrect: it also influences whether the algorithm converges or diverges.",
+              "misconception": "Learning rate only controls speed",
+              "selection_reason": "Learners may overlook convergence issues"
+            }
+          ],
+          "correct_option_id": "C",
+          "explanation": "The learning rate scales the gradient; a large value can overshoot minima and prevent convergence, whereas a small value makes updates tiny, slowing progress but keeping the algorithm stable.",
+          "takeaway": "Choosing an appropriate learning rate balances speed and stability in gradient descent.",
+          "question_type": "cause_effect",
+          "concept": "Learning Rate",
+          "learning_objective": "Describe how the learning rate influences the size of parameter updates and the convergence behavior of gradient descent",
+          "difficulty": "medium",
+          "evidence": [
+            "The learning rate controls the size of each update",
+            "A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow"
+          ],
+          "cognitive_level": "understand",
+          "inference": "The learner will explain that a larger learning rate increases step size, which can lead to overshooting minima and non‑convergence, while a smaller rate reduces step size, leading to slower but more stable progress.",
+          "plan_id": 1
+        }
+      ],
+      "seconds": 44.191,
+      "usage": {
+        "requests": 9,
+        "input_tokens": 10701,
+        "output_tokens": 1977,
+        "rate_limits": 3
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 3.08,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Gradient Descent and Learning Rate",
+            "summary": "Gradient descent iteratively updates model parameters in the direction opposite to the loss gradient. The learning rate determines step size; too large causes overshoot and non‑convergence, too small slows progress. Multiple local minima mean reducing error does not ensure reaching the global minimum.",
+            "concepts": [
+              {
+                "name": "Gradient Descent",
+                "objective": "Explain how gradient descent updates parameters to reduce loss",
+                "evidence": "Gradient descent minimizes a model's prediction error by repeatedly updating its parameters opposite the gradient of the loss",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Learning Rate",
+                "objective": "Describe the role of the learning rate in controlling update size",
+                "evidence": "The learning rate controls the size of each update",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Convergence Behavior",
+                "objective": "Identify how learning rate values affect convergence or divergence",
+                "evidence": "A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "Local Minima",
+                "objective": "Explain why reducing error does not guarantee reaching the global minimum",
+                "evidence": "With several local minima, reducing error does not guarantee reaching the global minimum",
+                "importance": 3,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "A large learning rate always speeds up training",
+              "More updates always fix a large step size"
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Describe how the learning rate influences the size of parameter updates and the convergence behavior of gradient descent",
+                "question_type": "cause_effect",
+                "cognitive_level": "understand",
+                "evidence_ids": [
+                  2,
+                  3
+                ],
+                "expected_reasoning": "The learner will explain that a larger learning rate increases step size, which can lead to overshooting minima and non‑convergence, while a smaller rate reduces step size, leading to slower but more stable progress.",
+                "misconceptions": [
+                  "A large learning rate always speeds up training",
+                  "More updates always fix a large step size"
+                ]
+              }
+            ],
+            "adaptation_reason": null
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 2.213,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes how the learning rate affects the size of parameter updates and the convergence behavior of gradient descent?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "A larger learning rate makes each update smaller, so the algorithm converges faster.",
+                    "rationale": "Incorrect – a larger learning rate increases step size, not decreases it.",
+                    "misconception": "Learners may think larger rate means smaller steps.",
+                    "selection_reason": "This option misstates the effect of a large learning rate."
+                  },
+                  {
+                    "id": "B",
+                    "text": "A larger learning rate increases step size, which can cause the algorithm to overshoot minima and fail to converge, while a smaller rate reduces step size, leading to slower but more stable progress.",
+                    "rationale": "Correct – matches evidence that high rates overshoot and low rates slow convergence.",
+                    "misconception": null,
+                    "selection_reason": "Accurately reflects cause‑effect relationship."
+                  },
+                  {
+                    "id": "C",
+                    "text": "The learning rate only affects how many iterations are needed, not the size of each update.",
+                    "rationale": "Incorrect – the learning rate directly scales the update magnitude.",
+                    "misconception": "Learners may conflate iteration count with step size.",
+                    "selection_reason": "This option confuses learning rate with iteration count."
+                  },
+                  {
+                    "id": "D",
+                    "text": "A smaller learning rate always guarantees reaching the global minimum.",
+                    "rationale": "Incorrect – reducing error does not guarantee reaching the global minimum due to local minima.",
+                    "misconception": "Learners may overestimate the effect of a small step size.",
+                    "selection_reason": "This option overstates the benefit of a small learning rate."
+                  }
+                ],
+                "correct_option_id": "B",
+                "explanation": "The learning rate scales the gradient to determine how far the parameters move each step. A large rate can overshoot minima and cause divergence; a small rate keeps steps modest, ensuring stability but requiring more iterations.",
+                "takeaway": "Choose a learning rate that balances step size and convergence speed.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 12.758,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes how the learning rate affects the size of parameter updates and the convergence behavior of gradient descent?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "A larger learning rate always leads to faster convergence because each update moves the parameters further toward the optimum.",
+                    "rationale": "Incorrect: a large step can overshoot the minimum and cause divergence.",
+                    "misconception": "A large learning rate always speeds up training",
+                    "selection_reason": "Learners may think more progress equals faster training"
+                  },
+                  {
+                    "id": "B",
+                    "text": "A smaller learning rate guarantees convergence to the global minimum regardless of the loss surface.",
+                    "rationale": "Incorrect: a small step may converge slowly and still get trapped in a local minimum.",
+                    "misconception": "More updates always fix a large step size",
+                    "selection_reason": "Learners may believe extra iterations compensate for large steps"
+                  },
+                  {
+                    "id": "C",
+                    "text": "A larger learning rate increases the step size, which can cause overshooting and failure to converge, while a smaller rate reduces step size, leading to slower but more stable progress.",
+                    "rationale": "Correct: matches evidence that high rates overshoot and low rates slow convergence.",
+                    "misconception": null,
+                    "selection_reason": "Directly reflects the cause‑effect relationship described in the plan"
+                  },
+                  {
+                    "id": "D",
+                    "text": "The learning rate only affects the speed of convergence but not the final value of the parameters.",
+                    "rationale": "Incorrect: it also influences whether the algorithm converges or diverges.",
+                    "misconception": "Learning rate only controls speed",
+                    "selection_reason": "Learners may overlook convergence issues"
+                  }
+                ],
+                "correct_option_id": "C",
+                "explanation": "The learning rate scales the gradient; a large value can overshoot minima and prevent convergence, whereas a small value makes updates tiny, slowing progress but keeping the algorithm stable.",
+                "takeaway": "Choosing an appropriate learning rate balances speed and stability in gradient descent.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 18.126,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "A"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "understand",
+                "actual_difficulty": "medium",
+                "justification": "Option A accurately reflects the effect of learning rate on step size and convergence; other options contain false statements.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 8.01,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "draft",
+          "types": [
+            "value_error"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "tcp",
+      "repeat": 1,
+      "error": "provider_rate_limit",
+      "seconds": 30.422,
+      "usage": {
+        "requests": 7,
+        "input_tokens": 9104,
+        "output_tokens": 1881,
+        "rate_limits": 3
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 30.422,
+          "error": "provider_rate_limit"
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "analysis",
+          "types": [
+            "value_error"
+          ],
+          "count": 1
+        },
+        {
+          "stage": "analysis",
+          "types": [
+            "value_error"
+          ],
+          "count": 1
+        },
+        {
+          "stage": "analysis",
+          "types": [
+            "value_error"
+          ],
+          "count": 1
+        },
+        {
+          "stage": "analysis",
+          "types": [
+            "value_error"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "oop",
+      "repeat": 1,
+      "error": "provider_rate_limit",
+      "seconds": 42.093,
+      "usage": {
+        "requests": 8,
+        "input_tokens": 9899,
+        "output_tokens": 1842,
+        "rate_limits": 3
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 3.622,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Subtyping, Interfaces, and Composition",
+            "summary": "The notes explain how interfaces define contracts that implementations must honor, the dangers of strengthening preconditions in subtypes, and how composition can avoid unsafe substitutions.",
+            "concepts": [
+              {
+                "name": "Interface Contract",
+                "objective": "Explain what an interface specifies and why implementations must honor its promises.",
+                "evidence": "An interface specifies operations clients may rely on, while implementations can differ.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Subtype Liskov Principle",
+                "objective": "Describe how a subtype must not strengthen preconditions or weaken results to remain substitutable.",
+                "evidence": "A subtype should honor the promises of its parent type: it must not require stronger preconditions or weaken promised results.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Precondition Strengthening Example",
+                "objective": "Illustrate why rejecting amounts below 100 in a deposit method violates substitutability.",
+                "evidence": "Suppose a parent accepts every nonnegative amount for a deposit. A purported subtype that rejects amounts below 100 strengthens the precondition and cannot safely replace the parent for all existing clients.",
+                "importance": 4,
+                "role": "supporting"
+              },
+              {
+                "name": "Composition vs Subtyping",
+                "objective": "Explain how composition delegates work without asserting a subtype relationship.",
+                "evidence": "Composition instead places one object inside another and delegates work without asserting a subtype relationship.",
+                "importance": 4,
+                "role": "supporting"
+              },
+              {
+                "name": "Code Reuse vs Substitution Safety",
+                "objective": "Clarify that reusing code alone does not guarantee safe substitution.",
+                "evidence": "Reusing code alone does not prove that substitution is safe.",
+                "importance": 3,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "Assuming that a subtype can strengthen preconditions if it still implements all methods.",
+              "Believing that code reuse automatically ensures substitutability."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Apply the Liskov Substitution Principle to determine whether a subtype that rejects amounts below 100 can safely replace its parent interface.",
+                "question_type": "application",
+                "cognitive_level": "apply",
+                "evidence_ids": [
+                  2,
+                  3
+                ],
+                "expected_reasoning": "The student should identify that the subtype strengthens the precondition, violating the Liskov Substitution Principle, and therefore cannot safely replace the parent for all clients.",
+                "misconceptions": [
+                  "Thinking the subtype is still valid because it implements all methods.",
+                  "Assuming that rejecting some inputs is acceptable if the method signature is unchanged."
+                ]
+              }
+            ],
+            "adaptation_reason": null
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 2.337,
+          "result": {
+            "questions": [
+              {
+                "question": "A bank’s account interface declares a method `deposit(amount)` that accepts any non‑negative amount. A new class implements this interface but refuses to accept deposits smaller than 100. Which statement best describes the relationship between this class and the original interface?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "The class is a valid subtype because it implements all interface methods.",
+                    "rationale": "Implementing the methods does not guarantee substitutability if preconditions are altered.",
+                    "misconception": "Belief that method implementation alone ensures a subtype.",
+                    "selection_reason": "Incorrect assumption that implementation suffices for substitutability."
+                  },
+                  {
+                    "id": "B",
+                    "text": "The class can replace any existing client that uses the interface, because the method signature is unchanged.",
+                    "rationale": "Clients may pass amounts less than 100, leading to failures.",
+                    "misconception": "Assuming unchanged signatures imply safe substitution.",
+                    "selection_reason": "Incorrect assumption that signature equality guarantees safety."
+                  },
+                  {
+                    "id": "C",
+                    "text": "The class violates the Liskov Substitution Principle because it strengthens the precondition, so it cannot safely replace the interface for all clients.",
+                    "rationale": "Correct. Strengthening preconditions breaks substitutability.",
+                    "misconception": null,
+                    "selection_reason": "Correct answer."
+                  },
+                  {
+                    "id": "D",
+                    "text": "The class is a subtype only if it also provides a method to withdraw amounts below 100.",
+                    "rationale": "Withdrawal capability does not affect the deposit precondition.",
+                    "misconception": "Confusing unrelated operations with precondition rules.",
+                    "selection_reason": "Incorrect because unrelated methods do not influence substitutability."
+                  }
+                ],
+                "correct_option_id": "C",
+                "explanation": "A subtype must honor the parent’s contract. By rejecting amounts below 100, the new class imposes a stricter precondition than the interface, violating the Liskov Substitution Principle and making it unsafe for all clients that rely on the original contract.",
+                "takeaway": "A subtype cannot strengthen preconditions; doing so breaks substitutability.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 36.131,
+          "error": "provider_rate_limit"
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "draft",
+          "types": [
+            "value_error"
+          ],
+          "count": 1
+        },
+        {
+          "stage": "review",
+          "types": [
+            "string_too_long"
+          ],
+          "count": 1
+        },
+        {
+          "stage": "review",
+          "types": [
+            "string_too_long"
+          ],
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "semantic_judgments": "not independently scored"
+}

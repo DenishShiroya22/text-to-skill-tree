@@ -1,0 +1,8 @@
+run,case,correctness,grounding,distractors,cognitive_alignment,difficulty_alignment,clarity,educational_value,reviewer_type,notes
+before,gradient,5,4,2,3,3,4,3,engineering_review,Useful instability scenario but the arbitrary 0.5 rate and implausible inevitability distractors weaken the assessment.
+before,tcp,5,5,3,5,5,5,3,engineering_review,Source-supported framing recall at easy level; two wrong options express similar message-boundary mistakes.
+before,oop,4,3,2,2,2,4,3,engineering_review,Restates the source example and introduces an untaught named principle; not convincingly hard reasoning.
+after_initial,tcp,3,2,2,5,5,4,3,engineering_review,The key is plausible but feedback asserts an acknowledgment for every segment; that mechanism is absent from the source and oversimplified.
+optimized,gradient,4,4,2,4,4,4,3,engineering_review,The correct option covers both rate extremes and is more detailed; a distractor has the wrong misconception label and the stability claim is too broad.
+review_limit_fix,tcp,3,1,2,4,4,4,2,engineering_review,Missing and duplicate acknowledgments plus three duplicate ACKs were not taught; source cannot distinguish all loss-recovery alternatives.
+separate_verifier,tcp,4,3,3,4,5,5,3,engineering_review,Ordering and duplicate-detection inference is reasonable but feedback adds cumulative-ACK background and selection reasons do not explain learner motivation well.

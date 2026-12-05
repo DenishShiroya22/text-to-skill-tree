@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from collections import Counter
 from functools import lru_cache
 from typing import Annotated, Literal, Self
 
@@ -11,6 +12,7 @@ Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 Detail = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 Quote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=12, max_length=500)]
 OptionId = Literal["A", "B", "C", "D"]
+CognitiveLevel = Literal["remember", "understand", "apply", "analyze"]
 QuestionType = Literal[
     "conceptual", "application", "cause_effect", "comparison", "process", "recall"
 ]
@@ -21,11 +23,27 @@ def normalized(text: str) -> str:
     return " ".join(re.findall(r"\w+|[^\w\s.!?,;:]", text))
 
 
+def normalize_evidence(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text).translate(
+        str.maketrans(
+            {
+                "’": "'",
+                "‘": "'",
+                "“": '"',
+                "”": '"',
+                "‑": "-",
+                "–": "-",
+            }
+        )
+    )
+    return " ".join(text.split())
+
+
 def check_quotes(quotes: list[str], info: ValidationInfo) -> None:
     source = (info.context or {}).get("source")
     if source is not None:
-        searchable = " ".join(source.split())
-        if any(" ".join(quote.split()) not in searchable for quote in quotes):
+        searchable = normalize_evidence(source)
+        if any(normalize_evidence(quote) not in searchable for quote in quotes):
             raise ValueError("Each evidence quote must be copied verbatim from the original source")
 
 
@@ -33,6 +51,8 @@ class Concept(StrictModel):
     name: Short
     objective: Short
     evidence: Quote
+    importance: int = Field(default=3, ge=1, le=5)
+    role: Literal["core", "supporting"] = "core"
 
 
 class ContentAnalysisSchema(StrictModel):
@@ -44,6 +64,9 @@ class ContentAnalysisSchema(StrictModel):
     relationships: list[Short] = Field(max_length=8)
     processes: list[Short] = Field(max_length=8)
     misconceptions: list[Short] = Field(max_length=8)
+    comparisons: list[Short] = Field(default_factory=list, max_length=8)
+    applications: list[Short] = Field(default_factory=list, max_length=8)
+    unresolved_claims: list[Short] = Field(default_factory=list, max_length=8)
 
     @model_validator(mode="after")
     def grounded_concepts(self, info: ValidationInfo) -> Self:
@@ -65,11 +88,12 @@ class DraftOption(StrictModel):
     id: OptionId
     text: Short
     rationale: Short
+    misconception: Short | None = None
+    selection_reason: Short | None = None
 
 
-class DraftBody(StrictModel):
+class AnswerContent(StrictModel):
     question: Detail
-    question_type: QuestionType
     options: list[DraftOption] = Field(min_length=4, max_length=4)
     correct_option_id: OptionId
     explanation: Detail
@@ -87,17 +111,55 @@ class DraftBody(StrictModel):
         return self
 
 
+class DraftBody(AnswerContent):
+    question_type: QuestionType
+
+
+class PlannedDraft(AnswerContent):
+    plan_id: int = Field(ge=1, le=MAX_QUESTION_COUNT)
+
+    @model_validator(mode="after")
+    def plan_and_distractors(self, info: ValidationInfo) -> Self:
+        plans = (info.context or {}).get("plans")
+        if plans is not None and self.plan_id not in plans:
+            raise ValueError("Use a plan requested by the application")
+        if any(
+            not option.misconception or not option.selection_reason
+            for option in self.options
+            if option.id != self.correct_option_id
+        ):
+            raise ValueError("Each distractor needs a misconception and selection reason")
+        return self
+
+
+class PlannedDraftBatch(StrictModel):
+    questions: list[PlannedDraft] = Field(min_length=1, max_length=MAX_QUESTION_COUNT)
+
+    @model_validator(mode="after")
+    def exact_plans(self, info: ValidationInfo) -> Self:
+        plans = (info.context or {}).get("plans")
+        if plans is not None and {question.plan_id for question in self.questions} != set(plans):
+            raise ValueError("Generate each requested plan exactly once")
+        if len({question.plan_id for question in self.questions}) != len(self.questions):
+            raise ValueError("Do not repeat plan IDs")
+        return self
+
+
 class QuizDraft(DraftBody):
     concept: Short
     learning_objective: Short
     difficulty: Difficulty
     evidence: list[Quote] = Field(min_length=1, max_length=3)
+    cognitive_level: CognitiveLevel = "understand"
+    inference: Short | None = None
+    plan_id: int | None = None
 
 
 ConceptId = Annotated[int, Field(ge=1, le=12)]
 
 
 class DraftSelection(DraftBody):
+    plan_id: int = Field(ge=1, le=MAX_QUESTION_COUNT)
     concept_id: ConceptId
     evidence_ids: list[ConceptId] = Field(min_length=1, max_length=3)
 
@@ -108,6 +170,18 @@ class DraftSelection(DraftBody):
             raise ValueError("Use only the numbered concepts supplied in the analysis")
         if len(set(self.evidence_ids)) != len(self.evidence_ids):
             raise ValueError("Do not repeat evidence IDs")
+        plans = (info.context or {}).get("plans")
+        if plans is not None:
+            plan = plans.get(self.plan_id)
+            if plan is None or self.concept_id != plan.concept_id:
+                raise ValueError("Use the requested plan and its concept")
+            if self.question_type != plan.question_type or self.evidence_ids != plan.evidence_ids:
+                raise ValueError("Follow the plan's category and evidence references")
+            for option in self.options:
+                if option.id != self.correct_option_id and (
+                    not option.misconception or not option.selection_reason
+                ):
+                    raise ValueError("Each distractor needs a misconception and selection reason")
         return self
 
     def hydrate(self, concepts: list[Concept], difficulty: Difficulty) -> QuizDraft:
@@ -125,14 +199,18 @@ class DraftSelectionBatch(StrictModel):
     questions: list[DraftSelection] = Field(min_length=1, max_length=MAX_QUESTION_COUNT)
 
     @model_validator(mode="after")
-    def distinct_questions(self) -> Self:
+    def distinct_questions(self, info: ValidationInfo) -> Self:
         if len({normalized(item.question) for item in self.questions}) != len(self.questions):
             raise ValueError("Questions must have distinct wording")
+        plans = (info.context or {}).get("plans")
+        if plans is not None and {item.plan_id for item in self.questions} != set(plans):
+            raise ValueError("Generate each requested plan exactly once")
         return self
 
 
 class QuizDraftBatch(StrictModel):
     questions: list[QuizDraft] = Field(min_length=1, max_length=MAX_QUESTION_COUNT)
+    analysis: ContentAnalysisSchema | None = None
 
 
 ReviewIssue = Literal[
@@ -145,14 +223,38 @@ ReviewIssue = Literal[
     "rationales",
     "duplicate",
     "weak_learning_value",
+    "leakage",
+    "cognitive_level",
 ]
+
+
+class QualityScores(StrictModel):
+    correctness: int = Field(ge=0, le=5)
+    grounding: int = Field(ge=0, le=5)
+    distractors: int = Field(ge=0, le=5)
+    cognitive_alignment: int = Field(ge=0, le=5)
+    difficulty_alignment: int = Field(ge=0, le=5)
+    clarity: int = Field(ge=0, le=5)
+    educational_value: int = Field(ge=0, le=5)
+
+    @property
+    def weighted(self) -> float:
+        weights = (20, 15, 20, 15, 10, 10, 10)
+        return sum(
+            value * weight / 5
+            for value, weight in zip(self.model_dump().values(), weights, strict=True)
+        )
 
 
 class QuestionReview(StrictModel):
     question_number: int = Field(ge=1, le=MAX_QUESTION_COUNT)
     defensible_option_ids: list[OptionId] = Field(max_length=4)
-    issues: list[ReviewIssue] = Field(max_length=9)
-    repair: Short | None = None
+    issues: list[ReviewIssue] = Field(max_length=11)
+    repair: Detail | None = None
+    actual_cognitive_level: CognitiveLevel
+    actual_difficulty: Difficulty
+    justification: Detail
+    scores: QualityScores
 
     @model_validator(mode="after")
     def report_issues(self) -> Self:
@@ -175,7 +277,62 @@ class QuizReviewSchema(StrictModel):
 
 class FeedbackReview(StrictModel):
     question_number: int = Field(ge=1, le=MAX_QUESTION_COUNT)
-    repair: Short | None
+    repair: Detail | None
+
+
+class PlannedQuestion(StrictModel):
+    plan_id: int = Field(ge=1, le=MAX_QUESTION_COUNT)
+    concept_id: ConceptId
+    learning_objective: Short
+    question_type: QuestionType
+    cognitive_level: CognitiveLevel
+    evidence_ids: list[ConceptId] = Field(min_length=1, max_length=3)
+    expected_reasoning: Short
+    misconceptions: list[Short] = Field(min_length=1, max_length=3)
+
+
+class AssessmentBlueprint(ContentAnalysisSchema):
+    supported_question_count: int = Field(ge=0, le=MAX_QUESTION_COUNT)
+    planned_questions: list[PlannedQuestion] = Field(max_length=MAX_QUESTION_COUNT)
+    adaptation_reason: Short | None
+
+    @model_validator(mode="after")
+    def valid_plan(self, info: ValidationInfo) -> Self:
+        count = (info.context or {}).get("count")
+        if not self.source_sufficient or (count and self.supported_question_count < count):
+            return self
+        if count and len(self.planned_questions) != count:
+            raise ValueError("Plan exactly the requested number of meaningful questions")
+        targets = (info.context or {}).get("targets")
+        actual = Counter(question.cognitive_level for question in self.planned_questions)
+        if (
+            targets
+            and any(actual[level] != value for level, value in targets.items())
+            and not self.adaptation_reason
+        ):
+            raise ValueError(
+                "Explain why the source cannot support the target cognitive allocation"
+            )
+        if {q.plan_id for q in self.planned_questions} != set(
+            range(1, len(self.planned_questions) + 1)
+        ):
+            raise ValueError("Number plans consecutively without repeats")
+        signatures = set()
+        for question in self.planned_questions:
+            if max(question.concept_id, *question.evidence_ids) > len(self.concepts):
+                raise ValueError("Plan references an unknown concept or evidence")
+            if len(set(question.evidence_ids)) != len(question.evidence_ids):
+                raise ValueError("Plan evidence IDs must be unique")
+            signature = normalized(question.learning_objective)
+            if signature in signatures:
+                raise ValueError("Do not plan multiple questions on the same learning objective")
+            signatures.add(signature)
+            focus = (info.context or {}).get("focus")
+            if focus and normalized(self.concepts[question.concept_id - 1].name) not in {
+                normalized(name) for name in focus
+            }:
+                raise ValueError("Target only the weak concepts supplied by the application")
+        return self
 
 
 class FeedbackReviewSchema(StrictModel):
@@ -188,12 +345,13 @@ class FeedbackReviewSchema(StrictModel):
         return self
 
 
-@lru_cache(maxsize=63)
-def counted_model[BatchModel: (DraftSelectionBatch, QuizReviewSchema, FeedbackReviewSchema)](
-    base: type[BatchModel], count: int
-) -> type[BatchModel]:
+@lru_cache(maxsize=84)
+def counted_model[
+    BatchModel: (DraftSelectionBatch, PlannedDraftBatch, QuizReviewSchema, FeedbackReviewSchema)
+](base: type[BatchModel], count: int) -> type[BatchModel]:
     name, item = {
         DraftSelectionBatch: ("questions", DraftSelection),
+        PlannedDraftBatch: ("questions", PlannedDraft),
         QuizReviewSchema: ("reviews", QuestionReview),
         FeedbackReviewSchema: ("reviews", FeedbackReview),
     }[base]

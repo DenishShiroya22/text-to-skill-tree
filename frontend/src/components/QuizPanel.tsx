@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useQuizStore } from '../store/quizStore'
 import { Icon } from './Icon'
+import { AssessmentResults } from './AssessmentResults'
 
 export function QuizPanel() {
-  const { quiz, result, status, selectedOptionId, questionCount, questions, results, currentQuestionIndex, nextQuestion, previousQuestion, selectOption, submitAnswer, generateLessonQuiz,
+  const { quiz, result, status, selectedOptionId, questions, results, currentQuestionIndex, nextQuestion, previousQuestion, selectOption, submitAnswer, generateLessonQuiz,
     returnToLesson } = useQuizStore()
   const heading = useRef<HTMLHeadingElement>(null)
   const generating = status === 'generating'
@@ -19,10 +20,10 @@ export function QuizPanel() {
       <h2 id="challenge-title">Quiz</h2>
       <span className={`status-tag ${quiz ? 'active' : ''}`}><span className="small-dot" />{complete ? 'COMPLETE' : quiz ? 'IN PROGRESS' : generating ? 'GENERATING' : 'AWAITING CONTENT'}</span>
     </div>
-    {!quiz ? <div className="empty-challenge" role="status">
+    {!quiz || generating ? <div className="empty-challenge" role="status">
       <div className={`orbit ${generating ? 'is-generating' : ''}`}><div className="orbit-inner"><Icon name="spark" /></div><span className="orbit-dot" /><span className="orbit-dot second" /></div>
       <h3>{generating ? 'Preparing quiz…' : 'Couldn’t load the quiz.'}</h3>
-      <p>{generating ? `Creating ${questionCount} questions from your lesson.` : 'Return to the lesson and try again.'}</p>
+      <p>{generating ? 'Planning questions and checking their answers and explanations. This may take a moment.' : 'Return to the lesson and try again.'}</p>
     </div> : <div className="quiz-body">
       <div className="quiz-progress-meta"><span className="eyebrow">QUESTION {currentQuestionIndex + 1} OF {questions.length}{quiz.difficulty && <> · {quiz.difficulty.toUpperCase()}</>}</span><span>{answeredCount} answered · {correctCount} correct</span></div>
       <progress className="quiz-progress" value={answeredCount} max={questions.length} aria-label="Questions answered" />
@@ -46,13 +47,17 @@ export function QuizPanel() {
           <div className="result-icon"><Icon name={result.is_correct ? 'check' : 'book'} /></div>
           <div className="quiz-feedback">
             <h4>{result.is_correct ? 'Correct.' : 'Not quite.'}</h4>
+            {result.concept && <p className="feedback-concept">{result.concept}</p>}
+            {!result.is_correct && result.selected_answer && <p>You selected: {result.selected_answer}</p>}
             {!result.is_correct && <p>{result.selected_option_rationale || 'The correct answer is highlighted above.'}</p>}
+            {!result.is_correct && result.correct_answer && <p><strong>Correct answer:</strong> {result.correct_answer}</p>}
             {result.explanation && <p>{result.explanation}</p>}
             {result.takeaway && <p><strong>Takeaway:</strong> {result.takeaway}</p>}
           </div>
         </div> : <button className="primary-button w-full submit-button" disabled={!selectedOptionId || submitting} type="submit">{submitting ? <><span className="spinner" /> Checking your answer…</> : <>Submit Answer <Icon name="arrow" /></>}</button>}
       </form>
       {complete && <div className="quiz-summary" role="status"><h4>Quiz complete</h4><p>You got <strong>{correctCount} of {questions.length}</strong> questions correct.</p></div>}
+      {complete && <AssessmentResults />}
       <div className="quiz-navigation">
         {currentQuestionIndex > 0 && <button type="button" className="secondary-button" disabled={submitting} onClick={previousQuestion}>Previous Question</button>}
         {result && !lastQuestion && <button type="button" className="primary-button" onClick={nextQuestion}>Next Question <Icon name="arrow" /></button>}

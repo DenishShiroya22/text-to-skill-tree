@@ -22,6 +22,38 @@ class Settings(BaseSettings):
     provider_timeout_seconds: float = Field(default=20, gt=0, le=60)
     generation_deadline_seconds: float = Field(default=45, gt=0, le=120)
     quiz_deadline_seconds: float = Field(default=90, gt=0, le=120)
+    groq_verifier_model: str | None = None
+    assessment_max_attempts: int = Field(default=2, ge=1, le=3)
+    assessment_repair_rounds: int = Field(default=1, ge=0, le=2)
+    assessment_request_budget: int = Field(default=24, ge=4, le=40)
+    assessment_max_output_tokens: int = Field(default=14000, ge=1000, le=20000)
+    assessment_quality_threshold: float = Field(default=80, ge=0, le=100)
+    assessment_min_correctness: int = Field(default=5, ge=4, le=5)
+    assessment_min_distractors: int = Field(default=4, ge=3, le=5)
+    assessment_targets: dict[str, list[int]] = Field(
+        default_factory=lambda: {
+            "easy": [40, 50, 10, 0],
+            "medium": [10, 40, 40, 10],
+            "hard": [0, 20, 40, 40],
+        }
+    )
+
+    @field_validator("assessment_targets")
+    @classmethod
+    def valid_targets(cls, value: dict[str, list[int]]) -> dict[str, list[int]]:
+        if set(value) != {"easy", "medium", "hard"} or any(
+            len(weights) != 4
+            or sum(weights) != 100
+            or any(type(item) is not int or item < 0 for item in weights)
+            for weights in value.values()
+        ):
+            raise ValueError("Each difficulty needs four nonnegative integer weights totalling 100")
+        return value
+
+    @field_validator("groq_verifier_model")
+    @classmethod
+    def verifier_model(cls, value: str | None) -> str | None:
+        return value.strip() or None if value else None
 
     @property
     def cors_origins(self) -> list[str]:

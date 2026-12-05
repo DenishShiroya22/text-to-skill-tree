@@ -46,11 +46,14 @@ async def run_with_transport(handler, settings=None):
 
 
 def mock_sdk(handler):
-    def create(**_):
+    def create(**kwargs):
         return AsyncGroq(
             api_key="test-only",
             max_retries=0,
-            http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+            http_client=httpx.AsyncClient(
+                transport=httpx.MockTransport(handler),
+                event_hooks=kwargs["http_client"].event_hooks,
+            ),
         )
 
     return create
@@ -68,10 +71,13 @@ async def test_real_instructor_and_sdk_validate_quiz():
         assert body["reasoning_effort"] == "low"
         assert body["response_format"]["type"] == "json_object"
         assert SOURCE in str(body["messages"])
-        return httpx.Response(200, json=completion(provider_json(outputs.pop(0))))
+        return httpx.Response(200, json=completion(provider_json(outputs.pop(0), body)))
 
     generated = await run_with_transport(handler)
-    assert generated.model_dump() == draft_payload(5).model_dump()
+    assert [q.question for q in generated.questions] == [
+        q.question for q in draft_payload(5).questions
+    ]
+    assert generated.analysis is not None
     assert len(requests) == 4
 
 
@@ -153,7 +159,8 @@ async def test_api_to_instructor_to_store_and_grading_round_trip():
 
     def handler(request):
         calls.append(request)
-        return httpx.Response(200, json=completion(provider_json(outputs.pop(0))))
+        body = json.loads(request.content)
+        return httpx.Response(200, json=completion(provider_json(outputs.pop(0), body)))
 
     settings = Settings(_env_file=None, groq_api_key="test-only")
     app = create_app(settings)

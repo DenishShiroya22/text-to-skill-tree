@@ -1,0 +1,30 @@
+{
+  "count": 5,
+  "results": [
+    {
+      "id": "normalization",
+      "repeat": 1,
+      "error": "provider_rate_limit",
+      "seconds": 3.4,
+      "usage": {
+        "requests": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "rate_limits": 1
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 3.399,
+          "error": "provider_rate_limit"
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": []
+    }
+  ],
+  "semantic_judgments": "not independently scored",
+  "started_utc": "2026-12-05T12:57:55.360425+00:00",
+  "source_fingerprint": "678933890b445277e0479564f5885f2abf2f568bc56d629fca687f6bb1733b19"
+}

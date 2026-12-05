@@ -1,0 +1,240 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "tcp",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "Which of the following best describes the role of TCP sequence numbers?",
+          "options": [
+            {
+              "id": "A",
+              "text": "They allow the receiver to determine the order of bytes and detect duplicate segments.",
+              "rationale": "Sequence numbers tag each byte, enabling ordering and duplicate detection.",
+              "misconception": "Sequence numbers are only for ordering, not for duplicate detection.",
+              "selection_reason": "Correct answer directly matches the learning objective."
+            },
+            {
+              "id": "B",
+              "text": "They are used only to acknowledge receipt of data.",
+              "rationale": "Acknowledgments use cumulative ACKs, not sequence numbers directly.",
+              "misconception": "Sequence numbers are the same as acknowledgments.",
+              "selection_reason": "Incorrect because acknowledgments are separate from sequence numbers."
+            },
+            {
+              "id": "C",
+              "text": "They provide a fixed deadline for data delivery.",
+              "rationale": "TCP reliability does not guarantee timeliness; sequence numbers have no timing role.",
+              "misconception": "Sequence numbers enforce delivery deadlines.",
+              "selection_reason": "Wrong; sequence numbers are unrelated to deadlines."
+            },
+            {
+              "id": "D",
+              "text": "They preserve application message boundaries.",
+              "rationale": "TCP is a byte stream; message boundaries must be defined by the application.",
+              "misconception": "Sequence numbers maintain message boundaries.",
+              "selection_reason": "Incorrect; sequence numbers only order bytes."
+            }
+          ],
+          "correct_option_id": "A",
+          "explanation": "TCP assigns a unique sequence number to each byte in the stream. The receiver uses these numbers to place bytes in the correct order and to identify any segment whose sequence number has already been seen, thereby discarding duplicates. This mechanism satisfies both ordering and duplicate‑detection requirements.",
+          "takeaway": "Sequence numbers are the key to ordering and duplicate detection in TCP.",
+          "question_type": "conceptual",
+          "concept": "Sequence Numbers",
+          "learning_objective": "Explain how sequence numbers enable TCP to identify byte positions and detect duplicates.",
+          "difficulty": "easy",
+          "evidence": [
+            "The receiver uses sequence numbers to recognize where bytes belong."
+          ],
+          "cognitive_level": "understand",
+          "inference": "The student will describe that each byte is tagged with a sequence number, the receiver uses these numbers to place bytes in order, and any segment with a sequence number already seen is recognized as a duplicate and discarded.",
+          "plan_id": 1
+        }
+      ],
+      "seconds": 9.874,
+      "usage": {
+        "requests": 5,
+        "input_tokens": 9579,
+        "output_tokens": 1781,
+        "rate_limits": 0
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 5.713,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "TCP Reliability and Ordering",
+            "summary": "TCP guarantees an ordered, reliable byte stream by using sequence numbers, acknowledgments, and retransmission, but it does not preserve application message boundaries or enforce delivery deadlines.",
+            "concepts": [
+              {
+                "name": "Ordered Byte Stream",
+                "objective": "Explain how TCP ensures bytes are delivered in order to the application.",
+                "evidence": "TCP provides applications with an ordered byte stream.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Sequence Numbers",
+                "objective": "Describe the role of sequence numbers in identifying byte positions and detecting duplicates.",
+                "evidence": "The receiver uses sequence numbers to recognize where bytes belong.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Acknowledgments and Retransmission",
+                "objective": "Explain how acknowledgments enable retransmission of lost segments and how duplicates are handled.",
+                "evidence": "Acknowledgments report receipt; a sender can retransmit data when it infers loss. A retransmitted segment can duplicate bytes already received, so the receiver must avoid delivering duplicates.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "No Message Boundaries",
+                "objective": "Explain why TCP does not preserve application message boundaries and what applications must do.",
+                "evidence": "TCP does not preserve an application's message boundaries: applications must define their own framing.",
+                "importance": 4,
+                "role": "supporting"
+              },
+              {
+                "name": "Reliability vs. Timeliness",
+                "objective": "Explain that TCP reliability does not guarantee delivery within a fixed deadline.",
+                "evidence": "Reliability does not guarantee that data arrives within a fixed deadline.",
+                "importance": 4,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "TCP guarantees delivery within a fixed time.",
+              "TCP preserves application message boundaries."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Explain how sequence numbers enable TCP to identify byte positions and detect duplicates.",
+                "question_type": "conceptual",
+                "cognitive_level": "understand",
+                "evidence_ids": [
+                  2
+                ],
+                "expected_reasoning": "The student will describe that each byte is tagged with a sequence number, the receiver uses these numbers to place bytes in order, and any segment with a sequence number already seen is recognized as a duplicate and discarded.",
+                "misconceptions": [
+                  "Sequence numbers are only for ordering, not for duplicate detection."
+                ]
+              }
+            ],
+            "adaptation_reason": "Only one question requested; focused on core concept of sequence numbers."
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 1.483,
+          "result": {
+            "questions": [
+              {
+                "question": "Which of the following best describes the role of TCP sequence numbers?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "They allow the receiver to determine the order of bytes and detect duplicate segments.",
+                    "rationale": "Sequence numbers tag each byte, enabling ordering and duplicate detection.",
+                    "misconception": "Sequence numbers are only for ordering, not for duplicate detection.",
+                    "selection_reason": "Correct answer directly matches the learning objective."
+                  },
+                  {
+                    "id": "B",
+                    "text": "They are used only to acknowledge receipt of data.",
+                    "rationale": "Acknowledgments use cumulative ACKs, not sequence numbers directly.",
+                    "misconception": "Sequence numbers are the same as acknowledgments.",
+                    "selection_reason": "Incorrect because acknowledgments are separate from sequence numbers."
+                  },
+                  {
+                    "id": "C",
+                    "text": "They provide a fixed deadline for data delivery.",
+                    "rationale": "TCP reliability does not guarantee timeliness; sequence numbers have no timing role.",
+                    "misconception": "Sequence numbers enforce delivery deadlines.",
+                    "selection_reason": "Wrong; sequence numbers are unrelated to deadlines."
+                  },
+                  {
+                    "id": "D",
+                    "text": "They preserve application message boundaries.",
+                    "rationale": "TCP is a byte stream; message boundaries must be defined by the application.",
+                    "misconception": "Sequence numbers maintain message boundaries.",
+                    "selection_reason": "Incorrect; sequence numbers only order bytes."
+                  }
+                ],
+                "correct_option_id": "A",
+                "explanation": "TCP assigns a unique sequence number to each byte in the stream. The receiver uses these numbers to place bytes in the correct order and to identify any segment whose sequence number has already been seen, thereby discarding duplicates. This mechanism satisfies both ordering and duplicate‑detection requirements.",
+                "takeaway": "Sequence numbers are the key to ordering and duplicate detection in TCP.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 1.525,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "C"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "understand",
+                "actual_difficulty": "easy",
+                "justification": "The notes state that TCP uses sequence numbers so the receiver can determine the order of bytes and detect duplicates. Option C matches this description. Options A, B, and D contradict the notes, so they are not defensible.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 1.147,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-120b",
+      "validation_failures": [
+        {
+          "stage": "analysis",
+          "types": [
+            "literal_error"
+          ],
+          "count": 1,
+          "rules": [
+            "schema"
+          ]
+        }
+      ]
+    }
+  ],
+  "semantic_judgments": "not independently scored"
+}

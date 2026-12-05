@@ -1,0 +1,577 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "gradient",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "A machine learning model is training with gradient descent and the learning rate is set to 0.5. During training, the loss decreases initially but then starts oscillating and never settles. What is the most likely cause of this behavior?",
+          "question_type": "cause_effect",
+          "options": [
+            {
+              "id": "A",
+              "text": "The learning rate is too low, causing the algorithm to take very small steps and miss the minimum.",
+              "rationale": "A low learning rate would slow progress, not cause oscillation."
+            },
+            {
+              "id": "B",
+              "text": "The learning rate is too high, causing the algorithm to overshoot the minimum and oscillate.",
+              "rationale": "A high learning rate leads to overshooting and failure to converge."
+            },
+            {
+              "id": "C",
+              "text": "The model has too many parameters, which inherently causes oscillation regardless of learning rate.",
+              "rationale": "Parameter count does not directly cause oscillation in this context."
+            },
+            {
+              "id": "D",
+              "text": "The loss function is non-convex, so oscillation is inevitable even with a proper learning rate.",
+              "rationale": "Non-convexity can cause local minima, but oscillation here is due to step size."
+            }
+          ],
+          "correct_option_id": "B",
+          "explanation": "When the learning rate is too large, each update can jump over the minimum, causing the loss to oscillate and preventing convergence.",
+          "takeaway": "Choose a learning rate that balances progress speed with stability; too high causes overshooting.",
+          "concept": "Learning Rate",
+          "learning_objective": "Describe the role of the learning rate in controlling update magnitude",
+          "difficulty": "medium",
+          "evidence": [
+            "The learning rate controls the size of each update.",
+            "A rate that is too high can cause repeated overshooting and failure to converge."
+          ]
+        }
+      ],
+      "seconds": 10.036,
+      "usage": {
+        "requests": 4,
+        "input_tokens": 5039,
+        "output_tokens": 1111,
+        "rate_limits": 0
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 4.329,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Gradient Descent and Learning Rate",
+            "summary": "Gradient descent iteratively updates model parameters in the direction opposite to the loss gradient, with the learning rate determining step size. Too large a rate causes overshooting and non‑convergence; too small slows progress. More iterations alone cannot fix an overly large step, and multiple local minima mean error reduction does not ensure a global optimum.",
+            "concepts": [
+              {
+                "name": "Gradient Descent",
+                "objective": "Explain how gradient descent updates parameters to reduce loss",
+                "evidence": "Gradient descent minimizes a model's prediction error by repeatedly updating its parameters opposite the gradient of the loss."
+              },
+              {
+                "name": "Learning Rate",
+                "objective": "Describe the role of the learning rate in controlling update magnitude",
+                "evidence": "The learning rate controls the size of each update."
+              },
+              {
+                "name": "Overshooting",
+                "objective": "Identify the effect of an excessively high learning rate",
+                "evidence": "A rate that is too high can cause repeated overshooting and failure to converge."
+              },
+              {
+                "name": "Slow Convergence",
+                "objective": "Identify the effect of an excessively low learning rate",
+                "evidence": "A rate that is too low can make progress unnecessarily slow."
+              },
+              {
+                "name": "Iteration Limitations",
+                "objective": "Explain why more updates do not fix a large step size",
+                "evidence": "More updates do not by themselves correct an excessively large update size."
+              },
+              {
+                "name": "Local Minima",
+                "objective": "Explain the challenge of multiple local minima in optimization",
+                "evidence": "With several local minima, reducing error does not guarantee reaching the global minimum."
+              }
+            ],
+            "definitions": [
+              "Gradient descent: an iterative optimization algorithm that updates parameters opposite the gradient of a loss function.",
+              "Learning rate: a hyperparameter that scales the magnitude of parameter updates in gradient descent.",
+              "Overshooting: the phenomenon where updates are too large, causing the algorithm to miss the minimum and oscillate or diverge.",
+              "Local minimum: a point where the loss is lower than neighboring points but not the lowest overall.",
+              "Global minimum: the point where the loss is lowest across the entire parameter space."
+            ],
+            "relationships": [
+              "Gradient descent uses the learning rate to scale its parameter updates.",
+              "A high learning rate can cause overshooting, preventing convergence.",
+              "A low learning rate can lead to slow convergence, requiring many iterations.",
+              "Multiple local minima can trap gradient descent, preventing it from finding the global minimum."
+            ],
+            "processes": [
+              "Compute gradient of loss w.r.t. parameters.",
+              "Scale gradient by learning rate.",
+              "Update parameters in the negative gradient direction.",
+              "Repeat until convergence or stopping criterion met."
+            ],
+            "misconceptions": [
+              "More updates always fix a large learning rate – false; the step size must be appropriate.",
+              "A low learning rate guarantees finding the global minimum – false; it may still get stuck in a local minimum."
+            ]
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 2.076,
+          "result": {
+            "questions": [
+              {
+                "question": "A machine learning model is training with gradient descent and the learning rate is set to 0.5. During training, the loss decreases initially but then starts oscillating and never settles. What is the most likely cause of this behavior?",
+                "question_type": "cause_effect",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "The learning rate is too low, causing the algorithm to take very small steps and miss the minimum.",
+                    "rationale": "A low learning rate would slow progress, not cause oscillation."
+                  },
+                  {
+                    "id": "B",
+                    "text": "The learning rate is too high, causing the algorithm to overshoot the minimum and oscillate.",
+                    "rationale": "A high learning rate leads to overshooting and failure to converge."
+                  },
+                  {
+                    "id": "C",
+                    "text": "The model has too many parameters, which inherently causes oscillation regardless of learning rate.",
+                    "rationale": "Parameter count does not directly cause oscillation in this context."
+                  },
+                  {
+                    "id": "D",
+                    "text": "The loss function is non-convex, so oscillation is inevitable even with a proper learning rate.",
+                    "rationale": "Non-convexity can cause local minima, but oscillation here is due to step size."
+                  }
+                ],
+                "correct_option_id": "B",
+                "explanation": "When the learning rate is too large, each update can jump over the minimum, causing the loss to oscillate and preventing convergence.",
+                "takeaway": "Choose a learning rate that balances progress speed with stability; too high causes overshooting.",
+                "concept_id": 2,
+                "evidence_ids": [
+                  2,
+                  3
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 1.582,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "B"
+                ],
+                "issues": [],
+                "repair": null
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 2.044,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b"
+    },
+    {
+      "id": "tcp",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "Which statement best describes how TCP handles application message boundaries?",
+          "question_type": "recall",
+          "options": [
+            {
+              "id": "A",
+              "text": "TCP preserves the boundaries of each application message automatically.",
+              "rationale": "Incorrect – TCP does not maintain message boundaries."
+            },
+            {
+              "id": "B",
+              "text": "TCP requires the application to define its own framing to separate messages.",
+              "rationale": "Correct – TCP provides a byte stream; framing is application responsibility."
+            },
+            {
+              "id": "C",
+              "text": "TCP merges all application messages into a single stream without any need for framing.",
+              "rationale": "Incorrect – while it merges, the application must still delineate messages."
+            },
+            {
+              "id": "D",
+              "text": "TCP guarantees that each message is delivered as a distinct packet.",
+              "rationale": "Incorrect – packets may be split or combined; boundaries are not preserved."
+            }
+          ],
+          "correct_option_id": "B",
+          "explanation": "TCP delivers a continuous byte stream; it does not retain the logical boundaries of application messages, so the application must implement its own framing scheme.",
+          "takeaway": "Remember: TCP is a byte stream; message framing is up to the application.",
+          "concept": "Application‑Defined Framing",
+          "learning_objective": "State that TCP does not preserve application message boundaries",
+          "difficulty": "easy",
+          "evidence": [
+            "TCP does not preserve an application's message boundaries: applications must define their own framing."
+          ]
+        }
+      ],
+      "seconds": 7.083,
+      "usage": {
+        "requests": 4,
+        "input_tokens": 4638,
+        "output_tokens": 741,
+        "rate_limits": 0
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 3.787,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "TCP Reliability and Byte Stream Handling",
+            "summary": "TCP delivers an ordered, reliable byte stream to applications, using sequence numbers and acknowledgments to manage ordering and loss, while discarding duplicate data and leaving message framing to the application.",
+            "concepts": [
+              {
+                "name": "Ordered Byte Stream",
+                "objective": "Explain how TCP guarantees byte order to the application",
+                "evidence": "TCP provides applications with an ordered byte stream."
+              },
+              {
+                "name": "Sequence Numbers",
+                "objective": "Describe the role of sequence numbers in byte placement",
+                "evidence": "The receiver uses sequence numbers to recognize where bytes belong."
+              },
+              {
+                "name": "Acknowledgments",
+                "objective": "Explain how acknowledgments inform the sender of successful receipt",
+                "evidence": "Acknowledgments report receipt; a sender can retransmit data when it infers loss."
+              },
+              {
+                "name": "Retransmission and Duplicates",
+                "objective": "Identify why retransmitted segments may contain duplicates and how TCP handles them",
+                "evidence": "A retransmitted segment can duplicate bytes already received, so the receiver must avoid delivering duplicates."
+              },
+              {
+                "name": "Application‑Defined Framing",
+                "objective": "State that TCP does not preserve application message boundaries",
+                "evidence": "TCP does not preserve an application's message boundaries: applications must define their own framing."
+              },
+              {
+                "name": "No Timed Reliability",
+                "objective": "Clarify that TCP reliability does not guarantee delivery within a fixed deadline",
+                "evidence": "Reliability does not guarantee that data arrives within a fixed deadline."
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": []
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 1.284,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes how TCP handles application message boundaries?",
+                "question_type": "recall",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "TCP preserves the boundaries of each application message automatically.",
+                    "rationale": "Incorrect – TCP does not maintain message boundaries."
+                  },
+                  {
+                    "id": "B",
+                    "text": "TCP requires the application to define its own framing to separate messages.",
+                    "rationale": "Correct – TCP provides a byte stream; framing is application responsibility."
+                  },
+                  {
+                    "id": "C",
+                    "text": "TCP merges all application messages into a single stream without any need for framing.",
+                    "rationale": "Incorrect – while it merges, the application must still delineate messages."
+                  },
+                  {
+                    "id": "D",
+                    "text": "TCP guarantees that each message is delivered as a distinct packet.",
+                    "rationale": "Incorrect – packets may be split or combined; boundaries are not preserved."
+                  }
+                ],
+                "correct_option_id": "B",
+                "explanation": "TCP delivers a continuous byte stream; it does not retain the logical boundaries of application messages, so the application must implement its own framing scheme.",
+                "takeaway": "Remember: TCP is a byte stream; message framing is up to the application.",
+                "concept_id": 5,
+                "evidence_ids": [
+                  5
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 1.021,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "B"
+                ],
+                "issues": [],
+                "repair": null
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 0.985,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b"
+    },
+    {
+      "id": "oop",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "A bank’s account interface declares a method `deposit(amount)` that accepts any non‑negative value. A new class claims to implement this interface but refuses to accept deposits smaller than 100. Which of the following best explains why this class cannot safely replace the original interface implementation for all existing clients?",
+          "question_type": "conceptual",
+          "options": [
+            {
+              "id": "A",
+              "text": "Because the new class uses a different data type for the amount parameter, violating the interface’s signature.",
+              "rationale": "The interface contract concerns preconditions, not parameter types."
+            },
+            {
+              "id": "B",
+              "text": "Because it strengthens the precondition by rejecting amounts below 100, breaking the Liskov Substitution Principle.",
+              "rationale": "A subtype must not require stronger preconditions than its parent."
+            },
+            {
+              "id": "C",
+              "text": "Because it returns a different type of result, which is not allowed by the interface.",
+              "rationale": "The interface specifies the return type, not the precondition."
+            },
+            {
+              "id": "D",
+              "text": "Because it reuses code from the parent class, which automatically guarantees substitution safety.",
+              "rationale": "Code reuse alone does not ensure safe substitution."
+            }
+          ],
+          "correct_option_id": "B",
+          "explanation": "The new class violates the Liskov Substitution Principle by strengthening the precondition: it refuses deposits that the parent interface guarantees to accept, so clients expecting the broader contract will fail.",
+          "takeaway": "A subtype must honor all preconditions of its parent; strengthening them breaks safe substitution.",
+          "concept": "Subtype Liskov Principle",
+          "learning_objective": "Describe the requirement that a subtype must not strengthen preconditions or weaken postconditions.",
+          "difficulty": "hard",
+          "evidence": [
+            "A subtype should honor the promises of its parent type: it must not require stronger preconditions or weaken promised results.",
+            "Suppose a parent accepts every nonnegative amount for a deposit. A purported subtype that rejects amounts below 100 strengthens the precondition and cannot safely replace the parent for all existing clients."
+          ]
+        }
+      ],
+      "seconds": 9.976,
+      "usage": {
+        "requests": 6,
+        "input_tokens": 7940,
+        "output_tokens": 1239,
+        "rate_limits": 0
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 3.621,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Subtype and Interface Contracts",
+            "summary": "The passage discusses how interfaces define contracts that implementations must honor, the pitfalls of strengthening preconditions in subtypes, and the distinction between composition and inheritance for safe substitution.",
+            "concepts": [
+              {
+                "name": "Interface Contract",
+                "objective": "Explain what an interface specifies and why implementations must honor it.",
+                "evidence": "An interface specifies operations clients may rely on, while implementations can differ."
+              },
+              {
+                "name": "Subtype Liskov Principle",
+                "objective": "Describe the requirement that a subtype must not strengthen preconditions or weaken postconditions.",
+                "evidence": "A subtype should honor the promises of its parent type: it must not require stronger preconditions or weaken promised results."
+              },
+              {
+                "name": "Precondition Strengthening",
+                "objective": "Illustrate how rejecting certain inputs violates substitution safety.",
+                "evidence": "Suppose a parent accepts every nonnegative amount for a deposit. A purported subtype that rejects amounts below 100 strengthens the precondition and cannot safely replace the parent for all existing clients."
+              },
+              {
+                "name": "Composition vs Inheritance",
+                "objective": "Distinguish composition from inheritance in terms of subtype relationships.",
+                "evidence": "Composition instead places one object inside another and delegates work without asserting a subtype relationship."
+              },
+              {
+                "name": "Code Reuse vs Substitution Safety",
+                "objective": "Clarify that reusing code does not guarantee safe substitution.",
+                "evidence": "Reusing code alone does not prove that substitution is safe."
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": []
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 1.629,
+          "result": {
+            "questions": [
+              {
+                "question": "A bank’s account interface declares a method `deposit(amount)` that accepts any non‑negative value. A new class claims to implement this interface but refuses to accept deposits smaller than 100. Which of the following best explains why this class cannot safely replace the original interface implementation for all existing clients?",
+                "question_type": "cause_effect",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "Because the new class introduces a stronger precondition, clients that previously relied on the ability to deposit any non‑negative amount may now encounter errors when they try to deposit smaller values.",
+                    "rationale": "The new class’s stricter precondition violates the contract expected by clients."
+                  },
+                  {
+                    "id": "B",
+                    "text": "Because the new class changes the return type of `deposit`, breaking polymorphism.",
+                    "rationale": "Return type changes are not mentioned; the issue is precondition strength."
+                  },
+                  {
+                    "id": "C",
+                    "text": "Because the new class uses composition instead of inheritance, it cannot be substituted polymorphically.",
+                    "rationale": "Composition is unrelated to the precondition issue."
+                  },
+                  {
+                    "id": "D",
+                    "text": "Because reusing code from the original implementation guarantees substitution safety.",
+                    "rationale": "Code reuse alone does not ensure safe substitution."
+                  }
+                ],
+                "correct_option_id": "A",
+                "explanation": "The new class’s stronger precondition (rejecting amounts <100) breaks the Liskov Substitution Principle: clients expecting the original contract may fail when they pass smaller amounts. The other options either misidentify the problem or introduce unrelated concepts.",
+                "takeaway": "A subtype must not strengthen preconditions; otherwise it cannot safely replace its parent type.",
+                "concept_id": 2,
+                "evidence_ids": [
+                  2,
+                  3
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 1.024,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "A"
+                ],
+                "issues": [],
+                "repair": null
+              }
+            ]
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 1.663,
+          "result": {
+            "questions": [
+              {
+                "question": "A bank’s account interface declares a method `deposit(amount)` that accepts any non‑negative value. A new class claims to implement this interface but refuses to accept deposits smaller than 100. Which of the following best explains why this class cannot safely replace the original interface implementation for all existing clients?",
+                "question_type": "conceptual",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "Because the new class uses a different data type for the amount parameter, violating the interface’s signature.",
+                    "rationale": "The interface contract concerns preconditions, not parameter types."
+                  },
+                  {
+                    "id": "B",
+                    "text": "Because it strengthens the precondition by rejecting amounts below 100, breaking the Liskov Substitution Principle.",
+                    "rationale": "A subtype must not require stronger preconditions than its parent."
+                  },
+                  {
+                    "id": "C",
+                    "text": "Because it returns a different type of result, which is not allowed by the interface.",
+                    "rationale": "The interface specifies the return type, not the precondition."
+                  },
+                  {
+                    "id": "D",
+                    "text": "Because it reuses code from the parent class, which automatically guarantees substitution safety.",
+                    "rationale": "Code reuse alone does not ensure safe substitution."
+                  }
+                ],
+                "correct_option_id": "B",
+                "explanation": "The new class violates the Liskov Substitution Principle by strengthening the precondition: it refuses deposits that the parent interface guarantees to accept, so clients expecting the broader contract will fail.",
+                "takeaway": "A subtype must honor all preconditions of its parent; strengthening them breaks safe substitution.",
+                "concept_id": 2,
+                "evidence_ids": [
+                  2,
+                  3
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 0.964,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "B"
+                ],
+                "issues": [],
+                "repair": null
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 1.069,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b"
+    }
+  ],
+  "semantic_judgments": "not independently scored"
+}

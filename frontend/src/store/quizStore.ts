@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import * as api from '../services/api'
-import type { Difficulty, QuizResponse, Status, SubmitAnswerResponse } from '../types/quiz'
+import type { AssessmentSummary, Difficulty, QuizResponse, Status, SubmitAnswerResponse } from '../types/quiz'
 import { PERSONAS } from '../types/lesson'
 import type { LessonResponse, LessonStatus, PersonaId } from '../types/lesson'
 
@@ -38,6 +38,10 @@ interface QuizState {
   result: SubmitAnswerResponse | null
   status: Status
   error: string | null
+  assessmentId: string | null
+  summary: AssessmentSummary | null
+  summaryStatus: 'idle' | 'loading' | 'ready' | 'error'
+  summaryError: string | null
   setText: (text: string) => void
   setQuestionCount: (count: number) => void
   setDifficulty: (difficulty: Difficulty) => void
@@ -52,12 +56,16 @@ interface QuizState {
   returnToLesson: () => void
   returnToInput: () => void
   clearLessonError: () => void
+  loadSummary: () => Promise<void>
+  practiceWeakConcepts: () => Promise<void>
 }
 
 const emptyQuizState = {
   quiz: null, selectedOptionId: null, result: null, status: 'idle' as Status, error: null,
   questions: [] as QuizResponse[], currentQuestionIndex: 0,
   results: {} as Record<string, SubmitAnswerResponse>, selections: {} as Record<string, string>,
+  assessmentId: null as string | null, summary: null as AssessmentSummary | null,
+  summaryStatus: 'idle' as 'idle' | 'loading' | 'ready' | 'error', summaryError: null as string | null,
 }
 const emptyLessonState = {
   currentLesson: null, lessonStatus: 'idle' as LessonStatus, lessonError: null,
@@ -120,6 +128,9 @@ export const useQuizStore = create<QuizState>((set, get) => ({
       set({ result, results: { ...get().results, [quiz.quiz_id]: result },
         selections: { ...get().selections, [quiz.quiz_id]: selectedOptionId },
         status: result.is_correct ? 'correct' : 'incorrect' })
+      if (get().assessmentId && Object.keys(get().results).length === get().questions.length) {
+        void get().loadSummary()
+      }
     } catch (error) { if (get().requestEpoch === epoch) set({ status: 'error', error: message(error) }) }
   },
   clearError: () => set({ error: null, status: get().quiz ? 'ready' : 'idle' }),
@@ -150,9 +161,9 @@ export const useQuizStore = create<QuizState>((set, get) => ({
     const epoch = get().requestEpoch + 1
     set({ ...emptyQuizState, lessonView: 'quiz', status: 'generating', requestEpoch: epoch })
     try {
-      const { questions } = await api.generateLessonQuiz(currentLesson.lesson_id, questionCount, difficulty)
+      const { questions, assessment_id } = await api.generateLessonQuiz(currentLesson.lesson_id, questionCount, difficulty)
       if (get().requestEpoch !== epoch) return
-      set({ quiz: questions[0], questions, status: 'ready' })
+      set({ quiz: questions[0], questions, status: 'ready', assessmentId: assessment_id || null })
     } catch (error) {
       if (get().requestEpoch === epoch) set({ status: 'error', error: message(error) })
     }
@@ -160,4 +171,30 @@ export const useQuizStore = create<QuizState>((set, get) => ({
   returnToLesson: () => { if (get().currentLesson) set({ lessonView: 'lesson' }) },
   returnToInput: () => set({ ...emptyQuizState, ...emptyLessonState, requestEpoch: get().requestEpoch + 1 }),
   clearLessonError: () => set({ lessonError: null, lessonStatus: get().currentLesson ? 'ready' : 'idle' }),
+  loadSummary: async () => {
+    const { assessmentId, requestEpoch, summaryStatus } = get()
+    if (!assessmentId || summaryStatus === 'loading') return
+    set({ summaryStatus: 'loading', summaryError: null })
+    try {
+      const summary = await api.getAssessmentSummary(assessmentId)
+      if (get().requestEpoch !== requestEpoch) return
+      set({ summary, summaryStatus: 'ready' })
+    } catch (error) {
+      if (get().requestEpoch === requestEpoch) set({ summaryStatus: 'error', summaryError: message(error) })
+    }
+  },
+  practiceWeakConcepts: async () => {
+    const { assessmentId, summary, difficulty, status } = get()
+    if (!assessmentId || !summary?.complete || !summary.suggested_topics.length || busy(status)) return
+    const epoch = get().requestEpoch + 1
+    set({ status: 'generating', error: null, requestEpoch: epoch, lessonView: 'quiz' })
+    try {
+      const batch = await api.practiceWeakConcepts(assessmentId, 5, difficulty)
+      if (get().requestEpoch !== epoch) return
+      set({ ...emptyQuizState, questions: batch.questions, quiz: batch.questions[0],
+        assessmentId: batch.assessment_id || null, status: 'ready' })
+    } catch (error) {
+      if (get().requestEpoch === epoch) set({ status: 'error', error: message(error) })
+    }
+  },
 }))

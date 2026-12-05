@@ -4,11 +4,95 @@ Learn from your notes.
 
 Text to Skill Tree is the foundation of a gamified AI learning platform: a long-term vision for turning educational text into connected concepts, personalized teaching, and demonstrable understanding. It implements **Phase 1: Core Validation Loop** and **Phase 2: Persona Injector**.
 
+**Phase 2.5 assessment engine:** planned cognitive coverage, misconception-based distractors, shuffled blind verification, a scored quality rubric, server-calculated concept diagnostics, and targeted practice are implemented. Educational validity and live-provider reliability remain experimental; see the measured results and limits in [HANDOFF.md](HANDOFF.md).
+
 Paste educational text or Markdown, choose a tutor, read your lesson, then choose **5–20 questions** and a difficulty and work through a quiz based on that lesson. Questions come from Groq through Instructor; The backend checks the exact question count, evidence from your notes, whether there is one defensible answer, and the explanations. Answer verification happens entirely on the backend.
 
 ## Current implementation
 
 The website has one learning flow: source → tutor lesson → quiz → score. The separate practice mode has been removed. Lesson quizzes reuse the existing batch validation, shuffled options, navigation, and server-side grading.
+
+After completing a quiz, the server provides a concept review, task-level performance and indicated misconceptions. **Practice weak concepts** requests five new questions with the current tutor and difficulty. The original score stays unchanged. A correct answer on one question is labelled insufficient assessment evidence, and the application does not unlock skills or claim mastery.
+
+## Assessment planning and review
+
+The existing analysis call now returns an `AssessmentBlueprint`: evidence-backed core/supporting concepts, significant facts and relationships, unresolved claims, source capacity, and a plan for each question. The plan includes a distinct objective, question category, cognitive level, expected reasoning, evidence references and misconception targets. Sources are never silently truncated. Contradictory claims should be excluded by planning and reviewed against the original text; this is model judgment, not a deterministic contradiction detector.
+
+| Difficulty | Remember | Understand | Apply | Analyze |
+| --- | ---: | ---: | ---: | ---: |
+| Easy | 40% | 50% | 10% | 0% |
+| Medium | 10% | 40% | 40% | 10% |
+| Hard | 0% | 20% | 40% | 40% |
+
+Largest-remainder allocation converts the configured targets to question counts. An adaptation requires an explicit explanation when source limitations prevent that mix. For small counts, the percentages cannot be represented exactly. The independent reviewer classifies actual cognitive demand and difficulty; simply including a story does not qualify a question as application.
+
+```mermaid
+flowchart TD
+    A[Original notes and optional studied lesson] --> B[Evidence-backed analysis and assessment blueprint]
+    B --> C[Draft requested plan IDs with options and private feedback]
+    C --> D[Deterministic duplicate and answer-cue checks]
+    D --> E[Shuffle and relabel options for blind solver]
+    E --> F[Critical failure checks and weighted rubric]
+    F --> G[Audit explanation and distractor misconceptions]
+    D -->|Rejected| R[Repair only rejected plans within budget]
+    F -->|Rejected| R
+    G -->|Rejected| R
+    R --> C
+    G -->|All items accepted| H[Atomically store private keys and assessment context]
+    H --> I[Public UUID options]
+    I --> J[Deterministic answer submission]
+    J --> K[Server-calculated concept and task review]
+    K --> L[Weak-topic practice with original notes and tutor]
+    L --> B
+```
+
+The normal path still uses four structured LLM stages: combined analysis/planning, drafting, blind review, and feedback review. The draft references plan IDs; the server attaches concept, difficulty, cognitive and evidence metadata. Each distractor carries a misconception, why a learner might select it, and why it is wrong. Blind review receives the original notes, question and freshly shuffled/relabelled options, never the proposed key, option rationales or expected inference. It checks plausible alternative interpretations, unsupported assumptions, repeated objectives, weak distractors and cross-question clues. Similar-wording and purpose/control paraphrase checks run before inference. Semantic redundancy still depends on the reviewer.
+
+The 0–5 rubric weights correctness 20%, grounding 15%, distractors 20%, cognitive alignment 15%, difficulty alignment 10%, clarity 10% and educational value 10%. Defaults require at least 80/100, correctness 5/5, grounding 5/5 and distractors 4/5. Key disagreement, ambiguity, unsupported claims, cognitive/difficulty mismatch or other explicit critical issues reject a question regardless of its total. These thresholds are engineering heuristics, not validated psychometric scores. The default same-model solver can share errors with the writer; an optional second Groq model is configurable.
+
+One repair round preserves items that passed both review stages and requests only failed plan IDs. Replacements are checked against accepted and prior-practice questions. If a complete set cannot pass within the attempt, HTTP-request and time budgets, the app returns an explicit error; it never publishes a partial quiz disguised as complete. Feedback and diagnostic metadata remain private until grading; the summary is available only after all questions are answered.
+
+## Assessment configuration
+
+Existing environment files continue to work; do not overwrite a configured `.env`. No dependencies were added.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Existing generation model |
+| `GROQ_VERIFIER_MODEL` | blank | Optional Groq model for both review stages |
+| `ASSESSMENT_MAX_ATTEMPTS` | 2 | Initial draft plus any repair drafts |
+| `ASSESSMENT_REPAIR_ROUNDS` | 1 | Maximum selective repair rounds |
+| `ASSESSMENT_REQUEST_BUDGET` | 24 | Actual HTTP requests, including retries |
+| `ASSESSMENT_MAX_OUTPUT_TOKENS` | 14000 | Per-call output ceiling |
+| `ASSESSMENT_QUALITY_THRESHOLD` | 80 | Weighted acceptance threshold |
+| `ASSESSMENT_MIN_CORRECTNESS` | 5 | Correctness minimum on the 0–5 rubric |
+| `ASSESSMENT_MIN_DISTRACTORS` | 4 | Distractor minimum on the 0–5 rubric |
+| `QUIZ_DEADLINE_SECONDS` | 90 | Whole preparation deadline |
+
+`ASSESSMENT_TARGETS` can override the table with a JSON object, for example `{"easy":[40,50,10,0],"medium":[10,40,40,10],"hard":[0,20,40,40]}`. Every row must contain four nonnegative integer percentages summing to 100. Generation temperature remains 0.2 and review temperature 0. Request timeouts, short rate-limit waits, structural retries, total deadline and request budget all apply together. Logs contain counts, timings and error categories, not source passages, reviewer prose or provider credentials.
+
+## Assessment review and practice API
+
+New generated question objects and batch responses add an opaque `assessment_id`; existing question and grading fields remain. `POST /api/quiz/submit` adds concept, cognitive level, category, selected/correct answer text and an indicated misconception to the existing explanation fields. The backend uses the first valid submission and idempotent same-answer replay, not client scores.
+
+- `GET /api/quiz/assessments/{assessment_id}` returns counts, percentage, concept/cognitive/category groups, indicated misconceptions and suggested topics. It returns 409 until the assessment is finished, 404 for an unknown ID and 410 for a retained expired record.
+- `POST /api/quiz/assessments/{assessment_id}/practice` accepts `{"question_count":5,"difficulty":"medium"}`. Topics are derived from wrong answers server-side. The app retains original notes, lesson and persona, supplies previous objectives/questions to planning/review, and caches the prior concept analysis as context. Requests cannot provide their own mastery score or weak-topic list.
+
+Assessments share the existing bounded, locked, in-memory quiz store and TTL. Restarting removes all state; use one worker. Diagnostics describe this assessment only. “Demonstrated understanding” means at least two recorded correct answers in that group with no mistakes, not durable mastery. A mistake means additional practice is needed, and fewer than two correct observations without mistakes means insufficient evidence. No graph progression is implemented.
+
+## Phase 2.5 benchmark
+
+`backend/evaluation/assessment_cases.json` includes eight subject areas plus insufficient, repeated, contradictory and injected-source cases, with development and held-out labels, source facts and answer probes. These fixtures/probes need independent human calibration; an engineering-authored key is not a validated educational instrument.
+
+```powershell
+cd E:\game\backend
+uv run --frozen python -m evaluation.assessment_benchmark
+uv run --frozen python -m evaluation.assessment_benchmark --live --ids gradient tcp oop --count 1 --pause 45 --max-requests 24 --output ../exports/assessment-run.json
+uv run --frozen python -m evaluation.assessment_benchmark --live --ids deadlock normalization --count 5 --repeats 2 --max-requests 32 --output ../exports/assessment-batches.json
+uv run --frozen python -m evaluation.assessment_metrics ../exports/assessment-run.json
+```
+
+The default command is an offline inventory and makes no API calls. Live evaluation is opt-in, uses synthetic educational passages and the existing Groq configuration, and saves all completed and failed runs. `--revision b1c7627` evaluates the pinned baseline without changing the checkout; `--source-root` accepts another local snapshot. Per-request hooks measure actual requests and reported token usage; stage traces retain blueprint/review/repair outcomes for fixture-only debugging. Deterministic structural/quote/leakage checks, same-model judgments and manual judgments are reported separately. The ordinary tests mock provider responses and do not prove live educational quality. See [the Phase 2.5 results](backend/evaluation/PHASE25_RESULTS.md) for actual runs, failures and limitations.
 
 - **The Gen Z Tutor** (`gen_z_tutor`): short conversational explanations, encouraging language, relatable analogies and modern examples.
 - **The Socratic Professor** (`socratic_professor`): guiding questions, step-by-step reasoning and explicit factual explanations.

@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from app.schemas.quiz import QuizBatchSchema, QuizOption, QuizResponse, QuizSchema, QuizSetResponse
 from app.schemas.quiz_quality import QuizDraft, QuizDraftBatch
-from app.storage.quiz_store import QuizFeedback, QuizStore
+from app.storage.quiz_store import AssessmentContext, QuizFeedback, QuizStore
 
 
 def _prepare_question(quiz: QuizSchema) -> tuple[QuizResponse, QuizOption]:
@@ -14,7 +14,11 @@ def _prepare_question(quiz: QuizSchema) -> tuple[QuizResponse, QuizOption]:
     return QuizResponse(quiz_id=quiz_id, question=quiz.question, options=options), correct
 
 
-def _publish(questions: list[QuizSchema] | list[QuizDraft], store: QuizStore) -> list[QuizResponse]:
+def _publish(
+    questions: list[QuizSchema] | list[QuizDraft],
+    store: QuizStore,
+    context: AssessmentContext | None = None,
+) -> list[QuizResponse]:
     public = []
     entries = []
     feedback = {}
@@ -33,20 +37,41 @@ def _publish(questions: list[QuizSchema] | list[QuizDraft], store: QuizStore) ->
                 quiz.explanation,
                 quiz.takeaway,
                 {mapped[option.id].id: option.rationale for option in quiz.options},
+                quiz.concept,
+                quiz.cognitive_level,
+                quiz.question_type,
+                {
+                    mapped[option.id].id: option.misconception
+                    for option in quiz.options
+                    if option.id != quiz.correct_option_id and option.misconception
+                },
+                {option.id: option.text for option in options},
             )
         else:
             question, correct = _prepare_question(quiz)
         public.append(question)
         entries.append((question.quiz_id, correct.id, frozenset(o.id for o in question.options)))
-    store.add_many(entries, feedback=feedback)
+    assessment_id = store.add_many(
+        entries,
+        feedback=feedback,
+        drafts=[q for q in questions if isinstance(q, QuizDraft)],
+        context=context,
+    )
+    for question in public:
+        question.assessment_id = assessment_id
     return public
 
 
-def create_public_quiz(quiz: QuizSchema | QuizDraft, store: QuizStore) -> QuizResponse:
-    return _publish([quiz] if isinstance(quiz, QuizDraft) else [quiz], store)[0]
+def create_public_quiz(
+    quiz: QuizSchema | QuizDraft, store: QuizStore, context: AssessmentContext | None = None
+) -> QuizResponse:
+    return _publish([quiz] if isinstance(quiz, QuizDraft) else [quiz], store, context)[0]
 
 
 def create_public_quizzes(
-    batch: QuizBatchSchema | QuizDraftBatch, store: QuizStore
+    batch: QuizBatchSchema | QuizDraftBatch,
+    store: QuizStore,
+    context: AssessmentContext | None = None,
 ) -> QuizSetResponse:
-    return QuizSetResponse(questions=_publish(batch.questions, store))
+    questions = _publish(batch.questions, store, context)
+    return QuizSetResponse(questions=questions, assessment_id=questions[0].assessment_id)

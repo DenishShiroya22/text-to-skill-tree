@@ -1,0 +1,710 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "gradient",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "Which statement best describes the effect of the learning rate on gradient descent updates and convergence?",
+          "options": [
+            {
+              "id": "A",
+              "text": "A larger learning rate always leads to faster convergence because each update moves the parameters further toward the optimum.",
+              "rationale": "Incorrect; a large rate can overshoot the minimum and prevent convergence.",
+              "misconception": "Higher rate always speeds up training",
+              "selection_reason": "Learners often think more aggressive steps are better."
+            },
+            {
+              "id": "B",
+              "text": "The learning rate scales the gradient, determining the step size; a large rate can cause overshooting and failure to converge, while a small rate makes progress unnecessarily slow.",
+              "rationale": "Correct; it captures both the scaling effect and the trade‑off between speed and stability.",
+              "misconception": null,
+              "selection_reason": "Matches the learning objective."
+            },
+            {
+              "id": "C",
+              "text": "Increasing the learning rate reduces the number of iterations needed, but it does not affect the final accuracy of the model.",
+              "rationale": "Incorrect; a too‑large rate can prevent reaching a good solution.",
+              "misconception": "Rate only affects speed, not accuracy",
+              "selection_reason": "Common misunderstanding of convergence."
+            },
+            {
+              "id": "D",
+              "text": "The learning rate is irrelevant if the gradient is computed exactly; only the number of iterations matters.",
+              "rationale": "Incorrect; the step size directly influences whether the algorithm converges.",
+              "misconception": "Gradient magnitude alone determines progress",
+              "selection_reason": "Learners may confuse gradient magnitude with step size."
+            }
+          ],
+          "correct_option_id": "B",
+          "explanation": "The learning rate multiplies the gradient to set the update magnitude. If it is too large, the algorithm can overshoot the minimum and oscillate or diverge; if it is too small, the updates become tiny and convergence takes many iterations. Thus the rate controls both the speed and the stability of gradient descent.",
+          "takeaway": "Choose a learning rate that balances fast progress with reliable convergence.",
+          "question_type": "conceptual",
+          "concept": "Learning Rate",
+          "learning_objective": "Describe how the learning rate influences the size of parameter updates and the convergence behavior of gradient descent.",
+          "difficulty": "medium",
+          "evidence": [
+            "The learning rate controls the size of each update. A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow."
+          ],
+          "cognitive_level": "understand",
+          "inference": "The learner will explain that the learning rate scales the gradient, determining step size; a large rate can overshoot minima and prevent convergence, while a small rate leads to slow progress.",
+          "plan_id": 1
+        }
+      ],
+      "seconds": 22.144,
+      "usage": {
+        "requests": 7,
+        "input_tokens": 9704,
+        "output_tokens": 1753,
+        "rate_limits": 2
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 5.632,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Gradient Descent and Learning Rate",
+            "summary": "Gradient descent iteratively updates model parameters in the direction opposite to the loss gradient, with the learning rate determining step size. Too large a rate causes overshooting and non‑convergence; too small slows progress. Multiple local minima mean error reduction does not guarantee finding the global minimum.",
+            "concepts": [
+              {
+                "name": "Gradient Descent",
+                "objective": "Explain how gradient descent updates parameters to reduce prediction error.",
+                "evidence": "Gradient descent minimizes a model's prediction error by repeatedly updating its parameters opposite the gradient of the loss.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Learning Rate",
+                "objective": "Describe the role of the learning rate in controlling update magnitude and its impact on convergence.",
+                "evidence": "The learning rate controls the size of each update. A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Convergence Behavior",
+                "objective": "Identify how inappropriate learning rates affect convergence behavior.",
+                "evidence": "A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow.",
+                "importance": 4,
+                "role": "supporting"
+              },
+              {
+                "name": "Local Minima",
+                "objective": "Explain why reducing error does not guarantee reaching the global minimum when multiple local minima exist.",
+                "evidence": "With several local minima, reducing error does not guarantee reaching the global minimum.",
+                "importance": 4,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "A higher learning rate always speeds up training.",
+              "More updates automatically fix a large update size.",
+              "Gradient descent always finds the global minimum."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Describe how the learning rate influences the size of parameter updates and the convergence behavior of gradient descent.",
+                "question_type": "conceptual",
+                "cognitive_level": "understand",
+                "evidence_ids": [
+                  2
+                ],
+                "expected_reasoning": "The learner will explain that the learning rate scales the gradient, determining step size; a large rate can overshoot minima and prevent convergence, while a small rate leads to slow progress.",
+                "misconceptions": [
+                  "A higher learning rate always speeds up training.",
+                  "More updates automatically fix a large update size."
+                ]
+              }
+            ],
+            "adaptation_reason": null
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 2.115,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes the effect of the learning rate on gradient descent updates and convergence?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "A larger learning rate always leads to faster convergence because each update moves the parameters further toward the optimum.",
+                    "rationale": "Incorrect; a large rate can overshoot the minimum and prevent convergence.",
+                    "misconception": "Higher rate always speeds up training",
+                    "selection_reason": "Learners often think more aggressive steps are better."
+                  },
+                  {
+                    "id": "B",
+                    "text": "The learning rate scales the gradient, determining the step size; a large rate can cause overshooting and failure to converge, while a small rate makes progress unnecessarily slow.",
+                    "rationale": "Correct; it captures both the scaling effect and the trade‑off between speed and stability.",
+                    "misconception": null,
+                    "selection_reason": "Matches the learning objective."
+                  },
+                  {
+                    "id": "C",
+                    "text": "Increasing the learning rate reduces the number of iterations needed, but it does not affect the final accuracy of the model.",
+                    "rationale": "Incorrect; a too‑large rate can prevent reaching a good solution.",
+                    "misconception": "Rate only affects speed, not accuracy",
+                    "selection_reason": "Common misunderstanding of convergence."
+                  },
+                  {
+                    "id": "D",
+                    "text": "The learning rate is irrelevant if the gradient is computed exactly; only the number of iterations matters.",
+                    "rationale": "Incorrect; the step size directly influences whether the algorithm converges.",
+                    "misconception": "Gradient magnitude alone determines progress",
+                    "selection_reason": "Learners may confuse gradient magnitude with step size."
+                  }
+                ],
+                "correct_option_id": "B",
+                "explanation": "The learning rate multiplies the gradient to set the update magnitude. If it is too large, the algorithm can overshoot the minimum and oscillate or diverge; if it is too small, the updates become tiny and convergence takes many iterations. Thus the rate controls both the speed and the stability of gradient descent.",
+                "takeaway": "Choose a learning rate that balances fast progress with reliable convergence.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 4.269,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "B"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "understand",
+                "actual_difficulty": "medium",
+                "justification": "Option B accurately reflects the notes: the learning rate scales the gradient to set step size; a large rate can cause overshooting and non‑convergence, while a small rate slows progress. The other options contradict the notes and are therefore not defensible.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 10.121,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "analysis",
+          "types": [
+            "literal_error"
+          ],
+          "count": 1,
+          "rules": [
+            "schema"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tcp",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "Which statement best describes the purpose of sequence numbers in a TCP connection?",
+          "options": [
+            {
+              "id": "A",
+              "text": "They allow the receiver to determine the exact position of each byte in the stream.",
+              "rationale": "Sequence numbers tag every byte, enabling the receiver to place bytes in order and detect gaps.",
+              "misconception": "Sequence numbers are only used for error detection.",
+              "selection_reason": "Correct because it explains ordering and gap detection."
+            },
+            {
+              "id": "B",
+              "text": "They are used only to confirm that data has arrived correctly.",
+              "rationale": "Acknowledgments, not sequence numbers, confirm receipt.",
+              "misconception": "Sequence numbers are only used for error detection.",
+              "selection_reason": "Incorrect; they provide ordering, not just error detection."
+            },
+            {
+              "id": "C",
+              "text": "They help the sender decide when to retransmit lost segments.",
+              "rationale": "Retransmission is triggered by missing acknowledgments, not directly by sequence numbers.",
+              "misconception": "They are not needed because TCP guarantees order.",
+              "selection_reason": "Incorrect; sequence numbers are essential for ordering."
+            },
+            {
+              "id": "D",
+              "text": "They allow the receiver to ignore duplicate segments automatically.",
+              "rationale": "Duplicate suppression relies on sequence numbers but the primary role is ordering, not ignoring duplicates.",
+              "misconception": "They are only used for error detection.",
+              "selection_reason": "Incorrect; the main purpose is ordering."
+            }
+          ],
+          "correct_option_id": "A",
+          "explanation": "Sequence numbers tag each byte so the receiver can assemble the stream in the correct order and detect missing data, which is essential for TCP’s ordered byte stream guarantee.",
+          "takeaway": "Sequence numbers give every byte a unique position, enabling proper reassembly of the data stream.",
+          "question_type": "conceptual",
+          "concept": "Sequence Numbers",
+          "learning_objective": "Explain how sequence numbers help the receiver determine the correct order of bytes in a TCP stream.",
+          "difficulty": "easy",
+          "evidence": [
+            "The receiver uses sequence numbers to recognize where bytes belong."
+          ],
+          "cognitive_level": "understand",
+          "inference": "The student should identify that each byte is tagged with a sequence number, allowing the receiver to reorder out‑of‑sequence segments and detect missing data.",
+          "plan_id": 1
+        }
+      ],
+      "seconds": 68.831,
+      "usage": {
+        "requests": 11,
+        "input_tokens": 14747,
+        "output_tokens": 3017,
+        "rate_limits": 4
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 26.778,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "TCP Reliability and Ordering",
+            "summary": "TCP delivers an ordered, reliable byte stream to applications, using sequence numbers, acknowledgments, and retransmission to handle loss and duplicates, but it does not preserve application message boundaries or guarantee delivery within a fixed time.",
+            "concepts": [
+              {
+                "name": "Ordered Byte Stream",
+                "objective": "Explain how TCP ensures that bytes are delivered to the application in the order they were sent.",
+                "evidence": "TCP provides applications with an ordered byte stream.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Sequence Numbers",
+                "objective": "Describe the role of sequence numbers in identifying the position of bytes within the TCP stream.",
+                "evidence": "The receiver uses sequence numbers to recognize where bytes belong.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Acknowledgments and Retransmission",
+                "objective": "Explain how acknowledgments and retransmission work together to achieve reliability.",
+                "evidence": "Acknowledgments report receipt; a sender can retransmit data when it infers loss.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Duplicate Suppression",
+                "objective": "Describe why duplicate bytes may occur and how the receiver avoids delivering them.",
+                "evidence": "A retransmitted segment can duplicate bytes already received, so the receiver must avoid delivering duplicates.",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "No Message Boundaries",
+                "objective": "Explain why TCP does not preserve application message boundaries and what implications this has for application framing.",
+                "evidence": "TCP does not preserve an application's message boundaries: applications must define their own framing.",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "Reliability vs. Timeliness",
+                "objective": "Clarify that TCP reliability does not guarantee delivery within a fixed deadline.",
+                "evidence": "Reliability does not guarantee that data arrives within a fixed deadline.",
+                "importance": 3,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "TCP guarantees that data arrives within a fixed deadline.",
+              "TCP preserves application message boundaries."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Explain how sequence numbers help the receiver determine the correct order of bytes in a TCP stream.",
+                "question_type": "conceptual",
+                "cognitive_level": "understand",
+                "evidence_ids": [
+                  2
+                ],
+                "expected_reasoning": "The student should identify that each byte is tagged with a sequence number, allowing the receiver to reorder out‑of‑sequence segments and detect missing data.",
+                "misconceptions": [
+                  "Sequence numbers are only used for error detection.",
+                  "They are not needed because TCP guarantees order."
+                ]
+              }
+            ],
+            "adaptation_reason": "Only one question requested; selected core concept of sequence numbers to match cognitive target of understand."
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 15.626,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes the purpose of sequence numbers in a TCP connection?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "They allow the receiver to determine the exact position of each byte in the stream.",
+                    "rationale": "Sequence numbers tag every byte, enabling the receiver to place bytes in order and detect gaps.",
+                    "misconception": "Sequence numbers are only used for error detection.",
+                    "selection_reason": "Correct because it explains ordering and gap detection."
+                  },
+                  {
+                    "id": "B",
+                    "text": "They are used only to confirm that data has arrived correctly.",
+                    "rationale": "Acknowledgments, not sequence numbers, confirm receipt.",
+                    "misconception": "Sequence numbers are only used for error detection.",
+                    "selection_reason": "Incorrect; they provide ordering, not just error detection."
+                  },
+                  {
+                    "id": "C",
+                    "text": "They help the sender decide when to retransmit lost segments.",
+                    "rationale": "Retransmission is triggered by missing acknowledgments, not directly by sequence numbers.",
+                    "misconception": "They are not needed because TCP guarantees order.",
+                    "selection_reason": "Incorrect; sequence numbers are essential for ordering."
+                  },
+                  {
+                    "id": "D",
+                    "text": "They allow the receiver to ignore duplicate segments automatically.",
+                    "rationale": "Duplicate suppression relies on sequence numbers but the primary role is ordering, not ignoring duplicates.",
+                    "misconception": "They are only used for error detection.",
+                    "selection_reason": "Incorrect; the main purpose is ordering."
+                  }
+                ],
+                "correct_option_id": "A",
+                "explanation": "Sequence numbers tag each byte so the receiver can assemble the stream in the correct order and detect missing data, which is essential for TCP’s ordered byte stream guarantee.",
+                "takeaway": "Sequence numbers give every byte a unique position, enabling proper reassembly of the data stream.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 16.361,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "D"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "understand",
+                "actual_difficulty": "easy",
+                "justification": "The notes state that sequence numbers allow the receiver to recognize where bytes belong and determine the exact position of each byte in the stream, which matches option D. The other options do not align with the provided facts.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 10.061,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "analysis",
+          "types": [
+            "literal_error",
+            "string_too_long"
+          ],
+          "count": 2,
+          "rules": [
+            "schema"
+          ]
+        },
+        {
+          "stage": "analysis",
+          "types": [
+            "string_too_long"
+          ],
+          "count": 1,
+          "rules": [
+            "schema"
+          ]
+        },
+        {
+          "stage": "analysis",
+          "types": [
+            "literal_error"
+          ],
+          "count": 1,
+          "rules": [
+            "schema"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oop",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "A bank’s `DepositAccount` interface declares a method `deposit(amount)` that accepts any non‑negative amount. A new class `PremiumDepositAccount` implements the same interface but refuses to accept amounts less than 100, throwing an exception instead. Which statement best explains why `PremiumDepositAccount` cannot safely replace `DepositAccount` in client code that uses the interface?",
+          "options": [
+            {
+              "id": "A",
+              "text": "Because `PremiumDepositAccount` reuses code from `DepositAccount`, it is automatically a safe substitute.",
+              "rationale": "Reusing code does not guarantee that the subtype meets the interface contract; the precondition must remain the same.",
+              "misconception": "Code reuse ensures compatibility.",
+              "selection_reason": "Incorrect assumption that inheritance guarantees substitution safety."
+            },
+            {
+              "id": "B",
+              "text": "Because `PremiumDepositAccount` strengthens the precondition by rejecting amounts below 100, it violates the Liskov Substitution Principle and cannot be used wherever `DepositAccount` is expected.",
+              "rationale": "A subtype must not impose stricter preconditions; doing so breaks substitutability.",
+              "misconception": "Stricter rules are acceptable if clients never use them.",
+              "selection_reason": "Correct explanation of precondition strengthening."
+            },
+            {
+              "id": "C",
+              "text": "Because `PremiumDepositAccount` throws an exception for small amounts, it simply offers a more robust implementation and is therefore a safe replacement.",
+              "rationale": "Throwing exceptions for invalid input does not change the required precondition; the interface still promises acceptance of all non‑negative amounts.",
+              "misconception": "Exceptions imply stronger guarantees.",
+              "selection_reason": "Misinterprets exception handling as a valid precondition change."
+            },
+            {
+              "id": "D",
+              "text": "Because `PremiumDepositAccount` is a subtype, it automatically inherits all guarantees of `DepositAccount` regardless of its own implementation details.",
+              "rationale": "Subtype status does not override the need to honor the parent’s contract; implementation details matter.",
+              "misconception": "Subtype inheritance guarantees contract compliance.",
+              "selection_reason": "Assumes inheritance ensures substitutability without checking preconditions."
+            }
+          ],
+          "correct_option_id": "B",
+          "explanation": "`PremiumDepositAccount` strengthens the precondition by refusing amounts below 100, which violates the Liskov Substitution Principle. A client that relies on the parent interface’s promise of accepting any non‑negative amount would fail when interacting with the subtype, making it an unsafe replacement.",
+          "takeaway": "A subtype must not impose stricter preconditions than its parent; otherwise it cannot be substituted safely.",
+          "question_type": "application",
+          "concept": "Subtype Precondition Constraint",
+          "learning_objective": "Explain why a subtype that rejects amounts below 100 cannot safely replace a parent interface that accepts all nonnegative amounts.",
+          "difficulty": "hard",
+          "evidence": [
+            "A subtype should honor the promises of its parent type: it must not require stronger preconditions or weaken promised results."
+          ],
+          "cognitive_level": "apply",
+          "inference": "The student will identify that the subtype strengthens the precondition, violating the Liskov Substitution Principle, and therefore cannot be used interchangeably with the parent interface.",
+          "plan_id": 1
+        }
+      ],
+      "seconds": 7.707,
+      "usage": {
+        "requests": 4,
+        "input_tokens": 7091,
+        "output_tokens": 1318,
+        "rate_limits": 0
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 4.527,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Interface, Subtype, and Composition Principles",
+            "summary": "The notes explain how interfaces define contracts that implementations must honor, the constraints on subtype preconditions, and how composition differs from inheritance by delegating without imposing a subtype relationship.",
+            "concepts": [
+              {
+                "name": "Interface Contract",
+                "objective": "Explain the role of an interface in specifying operations that clients may rely on.",
+                "evidence": "An interface specifies operations clients may rely on, while implementations can differ.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Subtype Precondition Constraint",
+                "objective": "Describe why a subtype cannot strengthen preconditions of its parent type.",
+                "evidence": "A subtype should honor the promises of its parent type: it must not require stronger preconditions or weaken promised results.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Composition vs Inheritance",
+                "objective": "Distinguish composition from inheritance in terms of delegation and subtype relationships.",
+                "evidence": "Composition instead places one object inside another and delegates work without asserting a subtype relationship.",
+                "importance": 4,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "Reusing code alone proves substitution safety.",
+              "A subtype that rejects some inputs is still a valid replacement."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Explain why a subtype that rejects amounts below 100 cannot safely replace a parent interface that accepts all nonnegative amounts.",
+                "question_type": "application",
+                "cognitive_level": "apply",
+                "evidence_ids": [
+                  2
+                ],
+                "expected_reasoning": "The student will identify that the subtype strengthens the precondition, violating the Liskov Substitution Principle, and therefore cannot be used interchangeably with the parent interface.",
+                "misconceptions": [
+                  "The subtype is still a valid implementation because it reuses code.",
+                  "The subtype’s stricter rule is acceptable if clients never pass values below 100."
+                ]
+              }
+            ],
+            "adaptation_reason": "Only one question requested; focused on the key subtype precondition constraint."
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 1.465,
+          "result": {
+            "questions": [
+              {
+                "question": "A bank’s `DepositAccount` interface declares a method `deposit(amount)` that accepts any non‑negative amount. A new class `PremiumDepositAccount` implements the same interface but refuses to accept amounts less than 100, throwing an exception instead. Which statement best explains why `PremiumDepositAccount` cannot safely replace `DepositAccount` in client code that uses the interface?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "Because `PremiumDepositAccount` reuses code from `DepositAccount`, it is automatically a safe substitute.",
+                    "rationale": "Reusing code does not guarantee that the subtype meets the interface contract; the precondition must remain the same.",
+                    "misconception": "Code reuse ensures compatibility.",
+                    "selection_reason": "Incorrect assumption that inheritance guarantees substitution safety."
+                  },
+                  {
+                    "id": "B",
+                    "text": "Because `PremiumDepositAccount` strengthens the precondition by rejecting amounts below 100, it violates the Liskov Substitution Principle and cannot be used wherever `DepositAccount` is expected.",
+                    "rationale": "A subtype must not impose stricter preconditions; doing so breaks substitutability.",
+                    "misconception": "Stricter rules are acceptable if clients never use them.",
+                    "selection_reason": "Correct explanation of precondition strengthening."
+                  },
+                  {
+                    "id": "C",
+                    "text": "Because `PremiumDepositAccount` throws an exception for small amounts, it simply offers a more robust implementation and is therefore a safe replacement.",
+                    "rationale": "Throwing exceptions for invalid input does not change the required precondition; the interface still promises acceptance of all non‑negative amounts.",
+                    "misconception": "Exceptions imply stronger guarantees.",
+                    "selection_reason": "Misinterprets exception handling as a valid precondition change."
+                  },
+                  {
+                    "id": "D",
+                    "text": "Because `PremiumDepositAccount` is a subtype, it automatically inherits all guarantees of `DepositAccount` regardless of its own implementation details.",
+                    "rationale": "Subtype status does not override the need to honor the parent’s contract; implementation details matter.",
+                    "misconception": "Subtype inheritance guarantees contract compliance.",
+                    "selection_reason": "Assumes inheritance ensures substitutability without checking preconditions."
+                  }
+                ],
+                "correct_option_id": "B",
+                "explanation": "`PremiumDepositAccount` strengthens the precondition by refusing amounts below 100, which violates the Liskov Substitution Principle. A client that relies on the parent interface’s promise of accepting any non‑negative amount would fail when interacting with the subtype, making it an unsafe replacement.",
+                "takeaway": "A subtype must not impose stricter preconditions than its parent; otherwise it cannot be substituted safely.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 0.918,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "B"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "apply",
+                "actual_difficulty": "hard",
+                "justification": "The interface promises that any non‑negative amount can be deposited. `PremiumDepositAccount` adds a stricter precondition (amount ≥ 100). This strengthens the precondition, violating the Liskov Substitution Principle, so it cannot safely replace `DepositAccount` in client code that may pass smaller amounts. The other options incorrectly assume automatic safety or ignore the precondition change.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 0.79,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": []
+    }
+  ],
+  "semantic_judgments": "not independently scored",
+  "started_utc": "2026-12-05T12:46:14.174737+00:00",
+  "source_fingerprint": "9058ff30caab791477c1a7c06c4a303c67a16040fa4945a171cc80557642a24b"
+}

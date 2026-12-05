@@ -1,0 +1,324 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "tcp",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "Which statement best describes how TCP uses acknowledgments to recover lost data?",
+          "options": [
+            {
+              "id": "A",
+              "text": "TCP retransmits data only when the receiver explicitly requests it.",
+              "rationale": "TCP does not rely on explicit requests; it uses ACKs to infer loss.",
+              "misconception": "TCP retransmits only when the receiver explicitly requests it",
+              "selection_reason": "Correctly identifies the misconception"
+            },
+            {
+              "id": "B",
+              "text": "TCP retransmits data immediately after receiving any ACK.",
+              "rationale": "ACKs confirm receipt, not loss; retransmission is triggered by missing or duplicate ACKs.",
+              "misconception": "ACKs always trigger retransmission",
+              "selection_reason": "Incorrectly assumes all ACKs cause retransmission"
+            },
+            {
+              "id": "C",
+              "text": "TCP retransmits data when it infers loss from missing or duplicate ACKs.",
+              "rationale": "TCP uses missing or duplicate ACKs to detect loss and retransmit accordingly.",
+              "misconception": null,
+              "selection_reason": "Correct answer"
+            },
+            {
+              "id": "D",
+              "text": "TCP retransmits data only after a timeout occurs.",
+              "rationale": "Timeouts are one mechanism, but TCP also uses duplicate ACKs for fast retransmit.",
+              "misconception": "Loss is detected only by timeouts",
+              "selection_reason": "Incorrectly limits retransmission to timeouts"
+            }
+          ],
+          "correct_option_id": "C",
+          "explanation": "TCP monitors ACKs from the receiver; a missing ACK or three duplicate ACKs for the same sequence number indicate that a segment was lost, prompting the sender to retransmit the data before a timeout occurs.",
+          "takeaway": "TCP uses ACK patterns, not just timeouts, to detect and recover lost segments.",
+          "question_type": "recall",
+          "concept": "Acknowledgments and Retransmission",
+          "learning_objective": "Explain how acknowledgments enable retransmission of lost data",
+          "difficulty": "easy",
+          "evidence": [
+            "Acknowledgments report receipt; a sender can retransmit data when it infers loss."
+          ],
+          "cognitive_level": "remember",
+          "inference": "The student should state that the receiver sends ACKs and the sender uses them to detect loss and retransmit.",
+          "plan_id": 1
+        }
+      ],
+      "seconds": 31.541,
+      "usage": {
+        "requests": 10,
+        "input_tokens": 12681,
+        "output_tokens": 2244,
+        "rate_limits": 2
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 4.182,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "TCP Reliability and Ordering",
+            "summary": "TCP delivers an ordered, reliable byte stream to applications, using sequence numbers, acknowledgments, and retransmission. It does not preserve application message boundaries, so framing must be handled by the application. Duplicate segments are possible and must be discarded.",
+            "concepts": [
+              {
+                "name": "Ordered Byte Stream",
+                "objective": "Explain how TCP ensures byte order using sequence numbers",
+                "evidence": "TCP provides applications with an ordered byte stream. The receiver uses sequence numbers to recognize where bytes belong.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Acknowledgments and Retransmission",
+                "objective": "Describe how acknowledgments enable retransmission of lost data",
+                "evidence": "Acknowledgments report receipt; a sender can retransmit data when it infers loss.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Duplicate Segment Handling",
+                "objective": "Identify why duplicate segments occur and how TCP discards them",
+                "evidence": "A retransmitted segment can duplicate bytes already received, so the receiver must avoid delivering duplicates.",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "Application Framing",
+                "objective": "Explain why TCP does not preserve application message boundaries and what applications must do",
+                "evidence": "TCP does not preserve an application's message boundaries: applications must define their own framing.",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "Reliability vs. Timeliness",
+                "objective": "Distinguish between reliability and time constraints in TCP",
+                "evidence": "Reliability does not guarantee that data arrives within a fixed deadline.",
+                "importance": 3,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "TCP guarantees delivery within a fixed time",
+              "TCP preserves application message boundaries"
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Explain how acknowledgments enable retransmission of lost data",
+                "question_type": "recall",
+                "cognitive_level": "remember",
+                "evidence_ids": [
+                  2
+                ],
+                "expected_reasoning": "The student should state that the receiver sends ACKs and the sender uses them to detect loss and retransmit.",
+                "misconceptions": [
+                  "TCP retransmits only when the receiver explicitly requests it"
+                ]
+              }
+            ],
+            "adaptation_reason": "Only one question requested; focused on a core concept."
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 1.451,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes how TCP uses acknowledgments to recover lost data?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "The receiver sends an ACK for every byte received, and the sender retransmits any segment that does not receive an ACK within a timeout.",
+                    "rationale": "ACKs confirm receipt; missing ACKs trigger retransmission.",
+                    "misconception": "TCP retransmits only when the receiver explicitly requests it",
+                    "selection_reason": "Correct explanation of ACK-based loss detection."
+                  },
+                  {
+                    "id": "B",
+                    "text": "The receiver sends an ACK only after the entire application message is received, and the sender retransmits the whole message if the ACK is delayed.",
+                    "rationale": "ACKs are per-message, not per-byte, so this is incorrect.",
+                    "misconception": "ACKs are sent per message",
+                    "selection_reason": "Misunderstands ACK granularity."
+                  },
+                  {
+                    "id": "C",
+                    "text": "The sender retransmits data whenever it receives a duplicate ACK, regardless of whether the data was lost.",
+                    "rationale": "Duplicate ACKs indicate loss, but retransmission is based on missing ACKs, not duplicates alone.",
+                    "misconception": "Duplicate ACKs always trigger retransmission",
+                    "selection_reason": "Confuses duplicate ACKs with missing ACKs."
+                  },
+                  {
+                    "id": "D",
+                    "text": "The receiver never sends ACKs; instead, the sender assumes data is received after a fixed interval.",
+                    "rationale": "TCP relies on ACKs; this statement is false.",
+                    "misconception": "ACKs are unnecessary",
+                    "selection_reason": "Incorrect view of TCP reliability."
+                  }
+                ],
+                "correct_option_id": "A",
+                "explanation": "TCP ensures reliability by having the receiver send acknowledgments for received bytes. The sender monitors these ACKs; if an ACK is not received within a timeout, the sender infers that the segment was lost and retransmits it.",
+                "takeaway": "Acknowledgments are the mechanism by which TCP detects loss and triggers retransmission.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 1.203,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "D"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "remember",
+                "actual_difficulty": "easy",
+                "justification": "Option D correctly states that the receiver sends an ACK for each byte (or cumulative ACK) and the sender retransmits any segment that does not receive an ACK within a timeout, which is the standard TCP loss recovery mechanism. The other options describe behaviors that do not match TCP’s acknowledgment and retransmission strategy.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 1.88,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": "The rationale for option C incorrectly states that retransmission is based only on missing ACKs. In TCP, duplicate ACKs trigger fast retransmit: after three duplicate ACKs for the same sequence number, the sender infers a loss and retransmits immediately, before a timeout. Thus, retransmission is not solely based on missing ACKs."
+              }
+            ]
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 1.387,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes how TCP uses acknowledgments to recover lost data?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "TCP retransmits data only when the receiver explicitly requests it.",
+                    "rationale": "TCP does not rely on explicit requests; it uses ACKs to infer loss.",
+                    "misconception": "TCP retransmits only when the receiver explicitly requests it",
+                    "selection_reason": "Correctly identifies the misconception"
+                  },
+                  {
+                    "id": "B",
+                    "text": "TCP retransmits data immediately after receiving any ACK.",
+                    "rationale": "ACKs confirm receipt, not loss; retransmission is triggered by missing or duplicate ACKs.",
+                    "misconception": "ACKs always trigger retransmission",
+                    "selection_reason": "Incorrectly assumes all ACKs cause retransmission"
+                  },
+                  {
+                    "id": "C",
+                    "text": "TCP retransmits data when it infers loss from missing or duplicate ACKs.",
+                    "rationale": "TCP uses missing or duplicate ACKs to detect loss and retransmit accordingly.",
+                    "misconception": null,
+                    "selection_reason": "Correct answer"
+                  },
+                  {
+                    "id": "D",
+                    "text": "TCP retransmits data only after a timeout occurs.",
+                    "rationale": "Timeouts are one mechanism, but TCP also uses duplicate ACKs for fast retransmit.",
+                    "misconception": "Loss is detected only by timeouts",
+                    "selection_reason": "Incorrectly limits retransmission to timeouts"
+                  }
+                ],
+                "correct_option_id": "C",
+                "explanation": "TCP monitors ACKs from the receiver; a missing ACK or three duplicate ACKs for the same sequence number indicate that a segment was lost, prompting the sender to retransmit the data before a timeout occurs.",
+                "takeaway": "TCP uses ACK patterns, not just timeouts, to detect and recover lost segments.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 9.618,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "B"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "remember",
+                "actual_difficulty": "easy",
+                "justification": "Option B correctly states that TCP retransmits data when it infers loss from missing or duplicate ACKs, which aligns with the notes. The other options are incorrect. The question is clear, unambiguous, and tests recall of a factual statement.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 11.815,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "feedback_review",
+          "types": [
+            "string_too_long"
+          ],
+          "count": 1,
+          "rules": [
+            "schema"
+          ]
+        }
+      ]
+    }
+  ],
+  "semantic_judgments": "not independently scored"
+}

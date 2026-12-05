@@ -7,7 +7,7 @@ from app.schemas.quiz import Difficulty, QuizSetResponse
 from app.services.llm_service import LLMService
 from app.services.quiz_service import create_public_quizzes
 from app.storage.lesson_store import LessonStore
-from app.storage.quiz_store import QuizStore
+from app.storage.quiz_store import AssessmentContext, QuizStore
 
 
 class LessonService:
@@ -49,4 +49,13 @@ class LessonService:
         )
         # A lesson that expired during inference must not produce a new active quiz.
         self.lessons.get(lesson_id)
-        return create_public_quizzes(batch, self.quizzes)
+        return create_public_quizzes(
+            batch,
+            self.quizzes,
+            AssessmentContext(
+                stored.source_text,
+                stored.lesson.as_quiz_source(),
+                stored.persona,
+                getattr(batch, "analysis", None),
+            ),
+        )

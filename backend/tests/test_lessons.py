@@ -370,7 +370,7 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, coun
         if stage == 1:
             assert PERSONAS[persona].prompt in body["messages"][0]["content"]
         elif stage == 2:
-            assert body["messages"][1]["content"] == SOURCE
+            assert json.loads(body["messages"][1]["content"])["original_notes"] == SOURCE
         else:
             data = json.loads(body["messages"][1]["content"])
             assert data["original_notes"] == SOURCE
@@ -387,7 +387,7 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, coun
             review_payload(count),
             feedback_review_payload(count),
         )
-        return httpx.Response(200, json=completion(provider_json(outputs[stage - 1])))
+        return httpx.Response(200, json=completion(provider_json(outputs[stage - 1], body)))
 
     def sdk(**_):
         return AsyncGroq(

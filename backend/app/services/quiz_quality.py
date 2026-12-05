@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import secrets
 from time import perf_counter
 from typing import TYPE_CHECKING
 
@@ -8,15 +9,17 @@ from app.errors import AppError
 from app.personas import PERSONAS, PersonaId
 from app.schemas.quiz import Difficulty
 from app.schemas.quiz_quality import (
+    AssessmentBlueprint,
     ContentAnalysisSchema,
-    DraftSelectionBatch,
     FeedbackReviewSchema,
+    PlannedDraftBatch,
     QuizDraft,
     QuizDraftBatch,
     QuizReviewSchema,
     counted_model,
-    normalized,
 )
+from app.services.assessment_budget import assessment_budget
+from app.services.assessment_rules import allocate_levels, deterministic_issues
 
 if TYPE_CHECKING:
     from app.services.llm_service import LLMService
@@ -34,12 +37,24 @@ DIFFICULTIES = (
     "comparison, or application. Difficulty comes from reasoning, not complicated wording. "
 )
 ANALYZE = UNTRUSTED + (
+    "Build an assessment blueprint before writing questions. Classify core and supporting "
+    "concepts by importance, then plan distinct assessable objectives, not reworded facts. "
+    "For every plan assign a category, a cognitive level, expected reasoning, evidence IDs "
+    "(1-based concept numbers), and plausible misconceptions. Respect the supplied cognitive "
+    "targets where the source supports them; explain adaptations. Remember recalls a stated "
+    "fact; understand explains a relationship; apply transfers a rule to a NEW scenario; "
+    "analyze diagnoses or integrates multiple relationships. An example is not automatically "
+    "an application. Rank central mechanisms above incidental analogies. Estimate the source's "
+    "capacity for distinct meaningful questions honestly, even if it is below the request. "
+    "Identify contradictions and unresolved claims and never base plans on them. "
     "Analyze the full original notes, including later Markdown sections. Pick the most "
     "educationally significant concepts and state one assessable learning objective for each. "
     "Skip incidental examples. Copy a short exact original quote for each concept. Include "
     "important definitions, relationships, processes and plausible misconceptions when supported; "
     "mark misconceptions as errors, not facts. Use empty lists where a category does not apply. "
     "Set source_sufficient false for fragments without teachable claims or noneducational text."
+    " For one question, select at most three central concepts. Keep each plan and analysis "
+    "entry concise; exclude duplicated facts and lists irrelevant to the selected coverage."
 )
 DRAFT = (
     UNTRUSTED
@@ -51,13 +66,17 @@ DRAFT = (
         "Spread questions across available objectives and reasoning tasks; don't retest the same "
         "inference with rewording. Prefer conceptual and application questions over recall when "
         "the text supports them. Use comparisons, cause/effect or sequencing where appropriate. "
-        "Use recall only at easy difficulty. "
-        "Hypothetical scenarios must supply all necessary assumptions. For evidence_ids pick "
-        "the numbered concepts whose exact quotes support the question and answer. "
+        "Follow each numbered plan exactly: its objective, category and cognitive level. "
+        "Do not disguise recall as application by adding a person or a story. "
+        "Hypothetical scenarios must supply all necessary assumptions. Use plan_id to reference "
+        "the supplied plan; do not repeat its concept, category, evidence or cognitive metadata. "
         "Make A–D comparable in domain, grammar, "
         "specificity and length. Build incorrect choices from plausible confusions, reversed "
         "relationships, partial interpretations or incorrect applications; no trick wording, "
         "absurd answers, or all/none of the above. Exactly one option must be defensible. "
+        "For each wrong option give its misconception and why a learner would choose it. "
+        "Avoid giveaway absolutes such as always/never/instantly unless justified. Keep "
+        "qualifications, grammar, length and technical precision comparable across choices. "
         "Explain why each option is right or wrong, then give the concept explanation and a "
         "short takeaway. Keep each rationale to one short sentence. If repair guidance is "
         "supplied, replace only those questions in the same order; avoid repeating accepted stems."
@@ -70,7 +89,16 @@ REVIEW = (
         "Independently solve each numbered draft from the original notes and its option texts. "
         "No answer key or proposed explanation is provided. "
         "Return ALL defensible option IDs, including an empty list if none can be defended. "
-        "Then audit: evidence entails the tested claim and answer; objective and studied scope "
+        "Independently classify actual cognitive demand as remember, understand, apply, or analyze "
+        "and actual difficulty. The planned cognitive label is withheld; classify the thinking "
+        "required independently. Assess cognitive alignment against the requested difficulty's "
+        "reasoning demands. Return a concise reasoning justification. Score all seven rubric "
+        "dimensions 0–5: 5 fully satisfied, 4 minor weakness, 3 material weakness, 0 invalid. "
+        "Application requires transfer to a new situation, analysis requires diagnosis or "
+        "integration of relationships. Reject external facts, answer cues, redundant objectives "
+        "and cross-question answer leakage. Repeated scenarios and the same distractor pattern "
+        "can make a batch redundant even when stems differ. High scores cannot excuse a critical "
+        "failure. Check that evidence entails the claim and answer; objective and studied scope "
         "match; wording has one clear interpretation; difficulty is as requested; distractors "
         "are plausible, equally specific, and incorrect. Reject missing assumptions: if changing "
         "an unstated condition (such as cache line size or a circuit's voltage) could change the "
@@ -80,6 +108,10 @@ REVIEW = (
         "learning value or answer giveaways. Compare with any accepted stems supplied. "
         "Return issues and a concrete repair for each "
         "failure. Use an empty issues list only if all checks pass. Review every question."
+        " Do not use textbook knowledge to fill missing mechanisms or conditions. If the notes "
+        "do not distinguish the options without external knowledge, flag grounding even if "
+        "you know the answer independently. A quote mentioning a topic is not evidence for "
+        "every fact about that topic."
     )
 )
 REVIEW_FEEDBACK = UNTRUSTED + (
@@ -87,6 +119,11 @@ REVIEW_FEEDBACK = UNTRUSTED + (
     "The answer key has been independently solved. The explanation must teach why that answer "
     "follows from the source. Each rationale must specifically explain the corresponding "
     "option's correctness or mistake without making an unsupported factual claim. "
+    "Misconception and selection-reason metadata must explain the actual wrong option, "
+    "not a different mistake. Reject tautological takeaways and unsupported guarantees. "
+    "Every factual mechanism and numerical claim in the explanation must be taught in the "
+    "notes or follow from explicitly supplied assumptions. Do not endorse correct textbook "
+    "background that the learner was never given. "
     "The takeaway must be accurate, concise, and useful. Use null repair only when all feedback "
     "passes; otherwise name the specific incorrect claim or weak rationale and how to fix it."
 )
@@ -104,6 +141,9 @@ async def generate_verified_quiz(
     *,
     lesson: str | None = None,
     persona: PersonaId | None = None,
+    focus: list[str] | None = None,
+    avoid: list[QuizDraft] | None = None,
+    cached_analysis: ContentAnalysisSchema | None = None,
 ) -> QuizDraftBatch:
     llm.check_configuration()
     words = source.split()
@@ -112,8 +152,27 @@ async def generate_verified_quiz(
 
     start = perf_counter()
     try:
-        async with asyncio.timeout(llm.settings.quiz_deadline_seconds):
-            return await _generate(llm, source, count, difficulty, lesson, persona)
+        with assessment_budget(llm.settings.assessment_request_budget) as budget:
+            try:
+                async with asyncio.timeout(llm.settings.quiz_deadline_seconds):
+                    return await _generate(
+                        llm,
+                        source,
+                        count,
+                        difficulty,
+                        lesson,
+                        persona,
+                        focus,
+                        avoid or [],
+                        cached_analysis,
+                    )
+            finally:
+                logger.info(
+                    "assessment_usage requests=%d input_tokens=%d output_tokens=%d",
+                    budget.requests,
+                    budget.input_tokens,
+                    budget.output_tokens,
+                )
     except TimeoutError:
         raise AppError(
             504, "provider_timeout", "Quiz generation took too long. Try fewer questions."
@@ -142,49 +201,95 @@ async def _generate(
     difficulty: Difficulty,
     lesson: str | None,
     persona: PersonaId | None,
+    focus: list[str] | None,
+    avoid: list[QuizDraft],
+    cached_analysis: ContentAnalysisSchema | None,
 ) -> QuizDraftBatch:
+    targets = allocate_levels(count, llm.settings.assessment_targets[difficulty])
     analysis = await llm._create(
-        ContentAnalysisSchema,
+        AssessmentBlueprint,
         ANALYZE,
-        source,
-        3000,
-        context={"source": source},
+        _json(
+            {
+                "original_notes": source,
+                "studied_lesson": lesson,
+                "question_count": count,
+                "difficulty": difficulty,
+                "cognitive_targets": targets,
+                "focus_concepts": focus,
+                "previous_objectives": [q.learning_objective for q in avoid],
+                "prior_analysis": cached_analysis.model_dump(
+                    include=set(ContentAnalysisSchema.model_fields)
+                )
+                if cached_analysis
+                else None,
+            }
+        ),
+        min(llm.settings.assessment_max_output_tokens, 2000 + count * 190),
+        context={"source": source, "count": count, "focus": focus, "targets": targets},
         stage="analysis",
     )
     if not analysis.source_sufficient:
         raise _insufficient_source()
-    numbered_analysis = analysis.model_dump()
-    numbered_analysis["concepts"] = [
-        {"id": index, **item.model_dump()} for index, item in enumerate(analysis.concepts, 1)
-    ]
+    if analysis.supported_question_count < count:
+        raise AppError(
+            422,
+            "insufficient_coverage",
+            "These notes cannot support that many distinct questions. "
+            "Choose fewer questions or add more learning material.",
+        )
+    plans = {plan.plan_id: plan for plan in analysis.planned_questions}
     data = {
         "original_notes": source,
         "studied_lesson": lesson,
         "difficulty": difficulty,
-        "analysis": numbered_analysis,
-        "question_count": count,
+        "concepts": [{"id": i, **item.model_dump()} for i, item in enumerate(analysis.concepts, 1)],
     }
-    context = {"concept_count": len(analysis.concepts)}
     style = f" Use the {PERSONAS[persona].display_name} voice for phrasing only." if persona else ""
     accepted: dict[int, QuizDraft] = {}
     slots = list(range(count))
-    for attempt in range(2):
+    for attempt in range(
+        min(llm.settings.assessment_max_attempts, llm.settings.assessment_repair_rounds + 1)
+    ):
+        requested = {index + 1: plans[index + 1] for index in slots}
         selections = await llm._create(
-            counted_model(DraftSelectionBatch, len(slots)),
+            counted_model(PlannedDraftBatch, len(slots)),
             DRAFT + style,
-            _json({**data, "question_count": len(slots)}),
+            _json(
+                {
+                    **data,
+                    "question_count": len(slots),
+                    "plans": [plan.model_dump() for plan in requested.values()],
+                }
+            ),
             1050 + len(slots) * 390,
-            context=context,
+            context={"concept_count": len(analysis.concepts), "plans": requested},
             stage="draft",
         )
-        questions = [item.hydrate(analysis.concepts, difficulty) for item in selections.questions]
-        accepted_stems = [item.question for item in accepted.values()]
-        problems = await _audit(llm, source, lesson, difficulty, questions, accepted_stems)
+        by_plan = {item.plan_id: item for item in selections.questions}
+        questions = []
+        for plan in requested.values():
+            question = QuizDraft(
+                **by_plan[plan.plan_id].model_dump(exclude={"plan_id"}),
+                concept=analysis.concepts[plan.concept_id - 1].name,
+                learning_objective=plan.learning_objective,
+                cognitive_level=plan.cognitive_level,
+                inference=plan.expected_reasoning,
+                plan_id=plan.plan_id,
+                difficulty=difficulty,
+                question_type=plan.question_type,
+                evidence=[analysis.concepts[index - 1].evidence for index in plan.evidence_ids],
+            )
+            questions.append(question)
+        previous = [*avoid, *accepted.values()]
+        problems = await _audit(llm, source, lesson, difficulty, questions, previous)
         for index, question in enumerate(questions):
             if index not in problems:
                 accepted[slots[index]] = question
         if not problems:
-            return QuizDraftBatch(questions=[accepted[index] for index in range(count)])
+            return QuizDraftBatch(
+                questions=[accepted[index] for index in range(count)], analysis=analysis
+            )
         logger.info(
             "quiz_review rejected=%d count=%d attempt=%d", len(problems), len(slots), attempt + 1
         )
@@ -208,64 +313,83 @@ async def _audit(
     lesson: str | None,
     difficulty: Difficulty,
     questions: list[QuizDraft],
-    accepted_stems: list[str],
+    accepted: list[QuizDraft],
 ) -> dict[int, str]:
     count = len(questions)
+    problems = {}
+    candidates = []
+    for index, question in enumerate(questions):
+        checks = deterministic_issues(question, [*accepted, *questions[:index]], source)
+        if checks:
+            problems[index] = "; ".join(checks)
+        else:
+            candidates.append(index)
+    if not candidates:
+        return problems
+    labels = ["A", "B", "C", "D"]
+    expected_keys = {}
+    blind_questions = []
+    for number, index in enumerate(candidates, 1):
+        question = questions[index]
+        shuffled = list(question.options)
+        secrets.SystemRandom().shuffle(shuffled)
+        options = []
+        for label, option in zip(labels, shuffled, strict=True):
+            options.append({"id": label, "text": option.text})
+            if option.id == question.correct_option_id:
+                expected_keys[number] = label
+        blind_questions.append(
+            {
+                "question_number": number,
+                "question": question.question,
+                "options": options,
+            }
+        )
     review = await llm._create(
-        counted_model(QuizReviewSchema, count),
+        counted_model(QuizReviewSchema, len(candidates)),
         REVIEW,
         _json(
             {
                 "original_notes": source,
                 "studied_lesson": lesson,
                 "difficulty": difficulty,
-                "accepted_stems": accepted_stems,
-                "questions": [
+                "accepted_questions": [
                     {
-                        "question_number": index,
-                        **question.model_dump(
-                            exclude={
-                                "correct_option_id": True,
-                                "explanation": True,
-                                "takeaway": True,
-                                "options": {"__all__": {"rationale"}},
-                            }
-                        ),
+                        "question": q.question,
+                        "options": [
+                            option.text for option in secrets.SystemRandom().sample(q.options, 4)
+                        ],
                     }
-                    for index, question in enumerate(questions, 1)
+                    for q in accepted
                 ],
+                "questions": blind_questions,
             }
         ),
-        1100 + count * 110,
+        1200 + len(candidates) * 240,
         temperature=0,
         stage="review",
     )
-    problems = {}
-    already_covered = set(map(normalized, accepted_stems))
     for result in review.reviews:
-        index = result.question_number - 1
+        index = candidates[result.question_number - 1]
         question = questions[index]
-        repairs = [result.repair] if result.repair else []
-        if result.defensible_option_ids != [question.correct_option_id]:
-            repairs.append("Solve the question again and fix the answer key.")
-        correct_words = next(
-            len(option.text.split())
-            for option in question.options
-            if option.id == question.correct_option_id
-        )
-        longest_wrong = max(
-            len(option.text.split())
-            for option in question.options
-            if option.id != question.correct_option_id
-        )
-        if correct_words > longest_wrong + 5 and correct_words > longest_wrong * 1.6:
-            repairs.append("Match the correct option's length to the distractors.")
-        if difficulty != "easy" and question.question_type == "recall":
-            repairs.append("Use reasoning instead of direct recall.")
-        if normalized(question.question) in already_covered:
-            repairs.append("Test a different idea from the accepted questions.")
+        repairs = list(result.issues)
+        if result.defensible_option_ids != [expected_keys[result.question_number]]:
+            repairs.append("key_disagreement")
+        if result.actual_cognitive_level != question.cognitive_level:
+            repairs.append("cognitive_level")
+        if result.actual_difficulty != difficulty:
+            repairs.append("difficulty")
+        scores = result.scores
+        if (
+            scores.weighted < llm.settings.assessment_quality_threshold
+            or scores.correctness < llm.settings.assessment_min_correctness
+            or scores.distractors < llm.settings.assessment_min_distractors
+            or scores.grounding < 5
+        ):
+            repairs.append("rubric_threshold")
         if repairs:
-            problems[index] = " ".join(repairs)
+            problems[index] = ", ".join(repairs) + ": " + (result.repair or result.justification)
+            logger.info("quiz_rejection categories=%s", ",".join(sorted(set(repairs))))
     eligible = [index for index in range(count) if index not in problems]
     if eligible:
         feedback_review = await llm._create(

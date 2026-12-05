@@ -59,7 +59,7 @@ def transport_for(outputs, calls):
         body = json.loads(request.content)
         calls.append(body)
         assert body["response_format"]["type"] == "json_object"
-        return httpx.Response(200, json=completion(provider_json(outputs.pop(0))))
+        return httpx.Response(200, json=completion(provider_json(outputs.pop(0), body)))
 
     return handler
 
@@ -127,12 +127,14 @@ async def test_retry_exhaustion_does_not_publish_any_questions(quality_client):
     still_rejected = review_payload()
     still_rejected.reviews[0].issues = ["ambiguity"]
     still_rejected.reviews[0].repair = "Fix the ambiguous premise."
+    replacement = draft_payload()
+    replacement.questions[0].question = "Which update rule agrees with the stated direction?"
     outputs = [
         analysis_payload(),
         draft_payload(5),
         rejected,
         feedback_review_payload(4),
-        draft_payload(),
+        replacement,
         still_rejected,
     ]
     with patch(
@@ -227,7 +229,7 @@ async def test_single_question_contract_and_private_feedback(quality_client, dif
     outputs = [
         analysis_payload(),
         draft_payload(difficulty=difficulty),
-        review_payload(),
+        review_payload(difficulty=difficulty),
         feedback_review_payload(),
     ]
     with patch(
@@ -242,7 +244,7 @@ async def test_single_question_contract_and_private_feedback(quality_client, dif
         )
     assert response.status_code == 200
     question = response.json()
-    assert set(question) == {"quiz_id", "question", "options", "difficulty"}
+    assert set(question) == {"quiz_id", "question", "options", "difficulty", "assessment_id"}
     assert len(question["options"]) == 4
     assert all(set(option) == {"id", "text"} for option in question["options"])
     assert EXPLANATION not in response.text

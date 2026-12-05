@@ -4,6 +4,7 @@ import logging
 from time import perf_counter
 from typing import Any, TypeVar
 
+import httpx
 import instructor
 from groq import (
     APIConnectionError,
@@ -22,6 +23,7 @@ from app.personas import PERSONAS, PersonaId
 from app.schemas.lesson import LessonSchema
 from app.schemas.quiz import Difficulty
 from app.schemas.quiz_quality import QuizDraftBatch
+from app.services.assessment_budget import current_budget
 from app.services.quiz_quality import generate_verified_quiz
 
 ResponseModel = TypeVar("ResponseModel", bound=BaseModel)
@@ -50,15 +52,23 @@ def retry_cause(error: InstructorRetryException) -> Exception:
 def log_parse_error(stage: str, error: Exception) -> None:
     # Log only fixed error categories, never the input, draft or validation message.
     count = error.error_count() if isinstance(error, ValidationError) else None
+    kinds = (
+        sorted({item["type"] for item in error.errors(include_input=False)})
+        if isinstance(error, ValidationError)
+        else []
+    )
     logger.info(
-        "quiz_stage invalid_structure stage=%s error_type=%s issue_count=%s",
+        "quiz_stage invalid_structure stage=%s error_type=%s issue_count=%s kinds=%s",
         stage,
         type(error).__name__,
         count,
+        kinds,
     )
 
 
 def provider_error(exc: Exception, artifact: str = "quiz") -> AppError:
+    if isinstance(exc, AppError):
+        return exc
     if isinstance(exc, (APITimeoutError, TimeoutError)):
         return AppError(504, "provider_timeout", "Generation took too long. Please try again.")
     if isinstance(exc, AuthenticationError):
@@ -144,9 +154,16 @@ class LLMService:
         *,
         lesson: str,
         difficulty: Difficulty = "medium",
+        **assessment_context,
     ) -> QuizDraftBatch:
         return await generate_verified_quiz(
-            self, text, question_count, difficulty, lesson=lesson, persona=persona
+            self,
+            text,
+            question_count,
+            difficulty,
+            lesson=lesson,
+            persona=persona,
+            **assessment_context,
         )
 
     async def _create(
@@ -162,30 +179,41 @@ class LLMService:
     ) -> ResponseModel:
         artifact = "lesson" if response_model is LessonSchema else "quiz"
         self.check_configuration()
+        model = (
+            self.settings.groq_verifier_model or self.settings.groq_model
+            if stage in {"review", "feedback_review"}
+            else self.settings.groq_model
+        )
         start = perf_counter()
         usage = None
         try:
             async with asyncio.timeout(self.settings.generation_deadline_seconds):
-                async with AsyncGroq(
-                    api_key=self.settings.groq_api_key.get_secret_value(),
-                    timeout=self.settings.provider_timeout_seconds,
-                    max_retries=0,
-                ) as groq_client:
+                budget = current_budget.get()
+                hooks = (
+                    {"request": [budget.request], "response": [budget.response]} if budget else {}
+                )
+                async with (
+                    httpx.AsyncClient(event_hooks=hooks) as transport,
+                    AsyncGroq(
+                        api_key=self.settings.groq_api_key.get_secret_value(),
+                        timeout=self.settings.provider_timeout_seconds,
+                        max_retries=0,
+                        http_client=transport,
+                    ) as groq_client,
+                ):
                     client = instructor.from_groq(groq_client, mode=instructor.Mode.JSON)
                     provider_options = (
-                        {"reasoning_effort": "low"}
-                        if self.settings.groq_model.startswith("openai/gpt-oss-")
-                        else {}
+                        {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss-") else {}
                     )
                     parameters = dict(
-                        model=self.settings.groq_model,
+                        model=model,
                         response_model=response_model,
                         messages=[
                             {"role": "system", "content": system_prompt},
                             {"role": "user", "content": user_content},
                         ],
                         temperature=temperature,
-                        max_tokens=max_tokens,
+                        max_tokens=min(max_tokens, self.settings.assessment_max_output_tokens),
                         max_retries=2,
                         context=context,
                         **provider_options,

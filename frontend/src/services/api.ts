@@ -1,5 +1,5 @@
 import { DIFFICULTIES } from '../types/quiz'
-import type { ApiError, Difficulty, GenerateQuizRequest, QuizResponse, QuizSetResponse, SubmitAnswerRequest, SubmitAnswerResponse } from '../types/quiz'
+import type { ApiError, AssessmentSummary, Difficulty, GenerateQuizRequest, PerformanceGroup, QuizResponse, QuizSetResponse, SubmitAnswerRequest, SubmitAnswerResponse } from '../types/quiz'
 import type { GenerateLessonRequest, LessonResponse } from '../types/lesson'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001').replace(/\/$/, '')
@@ -11,14 +11,14 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request(path: string, body: unknown, timeoutMs = 60000): Promise<unknown> {
+async function request(path: string, body: unknown, timeoutMs = 60000, method = 'POST'): Promise<unknown> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     })
     const data: unknown = await response.json().catch(() => null)
@@ -52,6 +52,7 @@ function isApiError(value: unknown): value is ApiError {
 function isQuestion(data: unknown): data is QuizResponse {
   if (!isRecord(data) || typeof data.quiz_id !== 'string' || typeof data.question !== 'string'
     || (data.difficulty !== undefined && !DIFFICULTIES.some((item) => item === data.difficulty))
+    || (data.assessment_id !== undefined && typeof data.assessment_id !== 'string')
     || !Array.isArray(data.options) || data.options.length !== 4
     || !data.options.every((option: unknown) => isRecord(option)
       && typeof option.id === 'string' && typeof option.text === 'string')
@@ -75,7 +76,8 @@ export async function submitAnswer(body: SubmitAnswerRequest): Promise<SubmitAns
   const data = await request('/api/quiz/submit', body)
   if (!isRecord(data) || typeof data.is_correct !== 'boolean'
     || typeof data.correct_option_id !== 'string' || typeof data.message !== 'string'
-    || [data.explanation, data.selected_option_rationale, data.takeaway]
+    || [data.explanation, data.selected_option_rationale, data.takeaway, data.concept,
+      data.cognitive_level, data.category, data.misconception, data.selected_answer, data.correct_answer]
       .some((value) => value !== undefined && typeof value !== 'string')) {
     throw new ApiRequestError('The server returned an invalid result. Please try again.', 'invalid_response', 502)
   }
@@ -102,6 +104,36 @@ export async function generateLessonQuiz(lessonId: string, questionCount: number
     || data.questions.length !== questionCount || !data.questions.every(isQuestion)
     || new Set(data.questions.map((question) => question.quiz_id)).size !== questionCount) {
     throw new ApiRequestError('The server returned an invalid quiz. Please try again.', 'invalid_response', 502)
+  }
+  return data as unknown as QuizSetResponse
+}
+
+function validGroup(value: unknown): value is PerformanceGroup {
+  return isRecord(value) && typeof value.name === 'string'
+    && ['total', 'answered', 'correct', 'incorrect', 'percentage'].every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= 0)
+    && ['Demonstrated understanding', 'Needs additional practice', 'Insufficient assessment evidence'].includes(value.evidence as string)
+}
+
+export async function getAssessmentSummary(assessmentId: string): Promise<AssessmentSummary> {
+  const data = await request(`/api/quiz/assessments/${encodeURIComponent(assessmentId)}`, undefined, 60000, 'GET')
+  if (!isRecord(data) || data.assessment_id !== assessmentId || typeof data.complete !== 'boolean'
+    || !['total', 'answered', 'correct', 'incorrect', 'percentage'].every((key) => typeof data[key] === 'number' && Number.isFinite(data[key]) && data[key] >= 0)
+    || !['by_concept', 'by_cognitive_level', 'by_category'].every((key) => Array.isArray(data[key]) && data[key].every(validGroup))
+    || !['misconceptions', 'suggested_topics'].every((key) => Array.isArray(data[key]) && data[key].every((item: unknown) => typeof item === 'string'))) {
+    throw new ApiRequestError('The server returned an invalid assessment summary.', 'invalid_response', 502)
+  }
+  if (data.review_notes !== undefined && (!Array.isArray(data.review_notes) || !data.review_notes.every((item: unknown) => typeof item === 'string'))) {
+    throw new ApiRequestError('The server returned invalid review notes.', 'invalid_response', 502)
+  }
+  return data as unknown as AssessmentSummary
+}
+
+export async function practiceWeakConcepts(assessmentId: string, count: number, difficulty: Difficulty): Promise<QuizSetResponse> {
+  const data = await request(`/api/quiz/assessments/${encodeURIComponent(assessmentId)}/practice`, { question_count: count, difficulty }, 125000)
+  if (!isRecord(data) || typeof data.assessment_id !== 'string' || !Array.isArray(data.questions)
+    || data.questions.length !== count || !data.questions.every(isQuestion)
+    || new Set(data.questions.map((item) => item.quiz_id)).size !== count) {
+    throw new ApiRequestError('The server returned an invalid practice quiz.', 'invalid_response', 502)
   }
   return data as unknown as QuizSetResponse
 }

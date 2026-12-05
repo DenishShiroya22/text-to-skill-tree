@@ -1,0 +1,531 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "gradient",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "Which statement best describes the effect of the learning rate on the convergence of gradient descent?",
+          "options": [
+            {
+              "id": "A",
+              "text": "A very large learning rate guarantees faster convergence because each update moves the parameters further toward the optimum.",
+              "rationale": "Incorrect – a large step can overshoot the optimum and cause divergence.",
+              "misconception": "Assuming a larger learning rate always speeds up training.",
+              "selection_reason": "Learners may think bigger steps mean faster progress."
+            },
+            {
+              "id": "B",
+              "text": "A very small learning rate ensures convergence but may require many iterations to reach a low loss.",
+              "rationale": "Correct – a small step size reduces overshooting but slows progress.",
+              "misconception": null,
+              "selection_reason": "Accurately reflects the trade‑off between step size and speed."
+            },
+            {
+              "id": "C",
+              "text": "The learning rate has no impact on convergence as long as the gradient is computed correctly.",
+              "rationale": "Incorrect – the step size directly determines whether the algorithm converges or diverges.",
+              "misconception": "Thinking the gradient alone determines convergence.",
+              "selection_reason": "Learners may overlook the role of step size."
+            },
+            {
+              "id": "D",
+              "text": "A learning rate that is too high can cause the algorithm to converge to a local minimum more quickly than a lower rate.",
+              "rationale": "Incorrect – a high rate can overshoot and fail to converge, not necessarily reach a local minimum faster.",
+              "misconception": "Believing high rates always help find minima quickly.",
+              "selection_reason": "Learners may confuse speed with reliability."
+            }
+          ],
+          "correct_option_id": "B",
+          "explanation": "Gradient descent updates parameters by moving opposite the gradient scaled by the learning rate. If the rate is too large, steps overshoot the optimum and the loss can oscillate or diverge. If the rate is too small, each step is tiny, so many iterations are needed to reduce the loss. Thus, a moderate learning rate balances speed and stability.",
+          "takeaway": "Choosing an appropriate learning rate is essential: too high leads to divergence, too low slows convergence.",
+          "question_type": "conceptual",
+          "concept": "Learning Rate",
+          "learning_objective": "Describe how the learning rate influences the convergence behavior of gradient descent.",
+          "difficulty": "medium",
+          "evidence": [
+            "The learning rate controls the size of each update. A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow."
+          ],
+          "cognitive_level": "understand",
+          "inference": "The learner will identify that a high learning rate can cause overshooting and non‑convergence, while a low rate slows progress, and explain that the step size must be balanced for efficient convergence.",
+          "plan_id": 1
+        }
+      ],
+      "seconds": 37.035,
+      "usage": {
+        "requests": 9,
+        "input_tokens": 11305,
+        "output_tokens": 2110,
+        "rate_limits": 3
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 6.827,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Gradient Descent and Learning Rate",
+            "summary": "Gradient descent iteratively updates model parameters in the direction opposite to the loss gradient, with the learning rate determining step size. Too large a rate causes overshooting and non‑convergence; too small a rate slows progress. Multiple local minima mean reducing error does not guarantee finding the global minimum.",
+            "concepts": [
+              {
+                "name": "Gradient Descent",
+                "objective": "Explain how gradient descent updates parameters to reduce loss.",
+                "evidence": "Gradient descent minimizes a model's prediction error by repeatedly updating its parameters opposite the gradient of the loss.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Learning Rate",
+                "objective": "Describe the role of the learning rate in controlling update size and its impact on convergence.",
+                "evidence": "The learning rate controls the size of each update. A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Local Minima",
+                "objective": "Explain why reducing error does not guarantee reaching the global minimum when multiple local minima exist.",
+                "evidence": "With several local minima, reducing error does not guarantee reaching the global minimum.",
+                "importance": 4,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "Assuming more updates always fix a large learning rate.",
+              "Believing that any decrease in loss guarantees the global optimum."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Describe how the learning rate influences the convergence behavior of gradient descent.",
+                "question_type": "conceptual",
+                "cognitive_level": "understand",
+                "evidence_ids": [
+                  2
+                ],
+                "expected_reasoning": "The learner will identify that a high learning rate can cause overshooting and non‑convergence, while a low rate slows progress, and explain that the step size must be balanced for efficient convergence.",
+                "misconceptions": [
+                  "Assuming that a larger learning rate always speeds up training.",
+                  "Thinking that decreasing the learning rate will automatically solve convergence issues."
+                ]
+              }
+            ],
+            "adaptation_reason": null
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 6.868,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes the effect of the learning rate on the convergence of gradient descent?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "A very large learning rate guarantees faster convergence because each update moves the parameters further toward the optimum.",
+                    "rationale": "Incorrect – a large step can overshoot the optimum and cause divergence.",
+                    "misconception": "Assuming a larger learning rate always speeds up training.",
+                    "selection_reason": "Learners may think bigger steps mean faster progress."
+                  },
+                  {
+                    "id": "B",
+                    "text": "A very small learning rate ensures convergence but may require many iterations to reach a low loss.",
+                    "rationale": "Correct – a small step size reduces overshooting but slows progress.",
+                    "misconception": null,
+                    "selection_reason": "Accurately reflects the trade‑off between step size and speed."
+                  },
+                  {
+                    "id": "C",
+                    "text": "The learning rate has no impact on convergence as long as the gradient is computed correctly.",
+                    "rationale": "Incorrect – the step size directly determines whether the algorithm converges or diverges.",
+                    "misconception": "Thinking the gradient alone determines convergence.",
+                    "selection_reason": "Learners may overlook the role of step size."
+                  },
+                  {
+                    "id": "D",
+                    "text": "A learning rate that is too high can cause the algorithm to converge to a local minimum more quickly than a lower rate.",
+                    "rationale": "Incorrect – a high rate can overshoot and fail to converge, not necessarily reach a local minimum faster.",
+                    "misconception": "Believing high rates always help find minima quickly.",
+                    "selection_reason": "Learners may confuse speed with reliability."
+                  }
+                ],
+                "correct_option_id": "B",
+                "explanation": "Gradient descent updates parameters by moving opposite the gradient scaled by the learning rate. If the rate is too large, steps overshoot the optimum and the loss can oscillate or diverge. If the rate is too small, each step is tiny, so many iterations are needed to reduce the loss. Thus, a moderate learning rate balances speed and stability.",
+                "takeaway": "Choosing an appropriate learning rate is essential: too high leads to divergence, too low slows convergence.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 8.951,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "C"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "understand",
+                "actual_difficulty": "medium",
+                "justification": "The notes state that a very small learning rate guarantees convergence but may require many iterations, while a very large learning rate can cause overshooting and failure to converge. Option C accurately reflects this relationship. The other options contradict the notes. The question requires understanding the effect of the learning rate, which is an ‘understand’ level task, and the difficulty is appropriately medium because it involves applying the concept to evaluate statements.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 14.383,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "analysis",
+          "types": [
+            "literal_error"
+          ],
+          "count": 1,
+          "rules": [
+            "schema"
+          ]
+        },
+        {
+          "stage": "draft",
+          "types": [
+            "value_error"
+          ],
+          "count": 1,
+          "rules": [
+            "distractor_metadata"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tcp",
+      "repeat": 1,
+      "error": "provider_rate_limit",
+      "seconds": 56.729,
+      "usage": {
+        "requests": 11,
+        "input_tokens": 11430,
+        "output_tokens": 2541,
+        "rate_limits": 5
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 4.754,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "TCP Reliability and Ordering",
+            "summary": "TCP guarantees an ordered, reliable byte stream to applications, using sequence numbers, acknowledgments, and retransmission, while not preserving application message boundaries or timing guarantees.",
+            "concepts": [
+              {
+                "name": "Ordered Byte Stream",
+                "objective": "Explain how TCP ensures that bytes are delivered to the application in the order they were sent.",
+                "evidence": "TCP provides applications with an ordered byte stream.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Sequence Numbers and Acknowledgments",
+                "objective": "Describe the roles of sequence numbers and acknowledgments in detecting loss and ordering.",
+                "evidence": "The receiver uses sequence numbers to recognize where bytes belong. Acknowledgments report receipt; a sender can retransmit data when it infers loss.",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "Duplicate Avoidance",
+                "objective": "Explain why and how TCP prevents duplicate bytes from being delivered to the application.",
+                "evidence": "A retransmitted segment can duplicate bytes already received, so the receiver must avoid delivering duplicates.",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "No Message Boundaries",
+                "objective": "Clarify that TCP does not preserve application message boundaries and why framing is required.",
+                "evidence": "TCP does not preserve an application's message boundaries: applications must define their own framing.",
+                "importance": 3,
+                "role": "supporting"
+              },
+              {
+                "name": "Reliability vs. Timeliness",
+                "objective": "Distinguish between TCP's reliability guarantees and its lack of timing guarantees.",
+                "evidence": "Reliability does not guarantee that data arrives within a fixed deadline.",
+                "importance": 3,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "TCP guarantees that data will arrive exactly when sent.",
+              "TCP preserves the boundaries of application messages."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 1,
+                "learning_objective": "Explain how TCP ensures that bytes are delivered to the application in the order they were sent.",
+                "question_type": "conceptual",
+                "cognitive_level": "understand",
+                "evidence_ids": [
+                  1
+                ],
+                "expected_reasoning": "The student will identify that TCP uses sequence numbers and acknowledgments to order bytes and detect loss, and that the receiver reorders or buffers out‑of‑order segments before delivering them to the application.",
+                "misconceptions": [
+                  "TCP guarantees that data will arrive exactly when sent.",
+                  "TCP preserves the boundaries of application messages."
+                ]
+              }
+            ],
+            "adaptation_reason": "Only one question requested; focused on core concept of ordered byte stream."
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 9.57,
+          "result": {
+            "questions": [
+              {
+                "question": "Which of the following best describes how TCP guarantees that the application receives bytes in the order they were sent?",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "TCP assigns a unique sequence number to each byte and the receiver buffers out‑of‑order segments until all preceding bytes have arrived, then delivers them in order.",
+                    "rationale": "Correct: sequence numbers and buffering ensure ordered delivery.",
+                    "misconception": "TCP guarantees data will arrive exactly when sent.",
+                    "selection_reason": "Shows understanding of ordering mechanism."
+                  },
+                  {
+                    "id": "B",
+                    "text": "TCP preserves the boundaries of application messages, so the receiver can simply read each message as it arrives.",
+                    "rationale": "Incorrect: TCP does not preserve message boundaries; framing is application‑defined.",
+                    "misconception": "TCP preserves the boundaries of application messages.",
+                    "selection_reason": "Common misunderstanding of TCP’s stream nature."
+                  },
+                  {
+                    "id": "C",
+                    "text": "TCP relies on the underlying network to deliver packets in order, so the receiver can trust the arrival sequence.",
+                    "rationale": "Incorrect: the network may reorder packets; TCP must handle reordering itself.",
+                    "misconception": "TCP relies on the network to maintain order.",
+                    "selection_reason": "Misconception about network reliability."
+                  },
+                  {
+                    "id": "D",
+                    "text": "TCP uses acknowledgments to request retransmission of lost packets, but it does not reorder bytes once they are received.",
+                    "rationale": "Incorrect: TCP does reorder bytes; acknowledgments alone do not guarantee order.",
+                    "misconception": "TCP does not reorder bytes after receipt.",
+                    "selection_reason": "Confusion between reliability and ordering."
+                  }
+                ],
+                "correct_option_id": "A",
+                "explanation": "TCP assigns a sequence number to every byte and the receiver buffers any out‑of‑order segments until all preceding bytes have been received; only then does it deliver the data to the application, ensuring the byte stream appears in the original order.",
+                "takeaway": "TCP’s ordered byte stream is achieved through sequence numbers and buffering, not by relying on the network or message boundaries.",
+                "plan_id": 1
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 12.469,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "B"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "remember",
+                "actual_difficulty": "easy",
+                "justification": "The notes state that TCP assigns a unique sequence number to each byte and the receiver buffers out‑of‑order segments until all preceding bytes have arrived, then delivers them in order. This matches option B. The other options contradict the notes: A incorrectly says TCP does not reorder bytes; C incorrectly claims the network guarantees order; D incorrectly claims TCP preserves application message boundaries. Therefore only B is defensible.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 29.931,
+          "error": "provider_rate_limit"
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "draft",
+          "types": [
+            "value_error"
+          ],
+          "count": 1,
+          "rules": [
+            "distractor_metadata"
+          ]
+        },
+        {
+          "stage": "draft",
+          "types": [
+            "value_error"
+          ],
+          "count": 1,
+          "rules": [
+            "distractor_metadata"
+          ]
+        },
+        {
+          "stage": "draft",
+          "types": [
+            "value_error"
+          ],
+          "count": 1,
+          "rules": [
+            "distractor_metadata"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oop",
+      "repeat": 1,
+      "error": "provider_rate_limit",
+      "seconds": 5.663,
+      "usage": {
+        "requests": 2,
+        "input_tokens": 2192,
+        "output_tokens": 658,
+        "rate_limits": 1
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 4.913,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Interface and Subtype Substitution",
+            "summary": "The notes explain that an interface defines a set of operations that clients can rely on, and that a subtype must honor the promises of its parent type without strengthening preconditions or weakening results. A subtype that rejects certain inputs (e.g., amounts below 100) cannot safely replace the parent for all clients. Composition can delegate work without asserting a subtype relationship, and code reuse alone does not guarantee safe substitution.",
+            "concepts": [
+              {
+                "name": "Interface Contract",
+                "objective": "Explain what an interface specifies and why clients depend on it",
+                "evidence": "An interface specifies operations clients may rely on",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Subtype Substitution Principle",
+                "objective": "Describe the conditions a subtype must meet to safely replace its parent",
+                "evidence": "A subtype should honor the promises of its parent type: it must not require stronger preconditions or weaken promised results",
+                "importance": 5,
+                "role": "core"
+              }
+            ],
+            "definitions": [
+              "An interface is a set of operations that clients can rely on.",
+              "A subtype is a type that inherits from a parent type and may provide its own implementation.",
+              "Precondition strengthening means requiring more restrictive input conditions than the parent.",
+              "Result weakening means providing less functionality or weaker guarantees than the parent.",
+              "Composition is a design technique that places one object inside another and delegates work without asserting a subtype relationship."
+            ],
+            "relationships": [
+              "Interface contract defines the operations that a subtype must implement.",
+              "Subtype substitution principle requires that a subtype’s preconditions are no stronger and its results are no weaker than the parent’s.",
+              "Composition avoids the need for a subtype relationship by delegating responsibilities."
+            ],
+            "processes": [
+              "Verify that a subtype’s preconditions are at least as permissive as the parent’s.",
+              "Check that the subtype’s results meet or exceed the parent’s guarantees.",
+              "Use composition to delegate work when a subtype relationship is not appropriate."
+            ],
+            "misconceptions": [
+              "A subtype can strengthen preconditions and still be a safe replacement.",
+              "Reusing code automatically ensures safe substitution.",
+              "Composition always implies a subtype relationship."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Apply the subtype substitution principle to determine whether a given subtype can safely replace its parent in client code.",
+                "question_type": "application",
+                "cognitive_level": "apply",
+                "evidence_ids": [
+                  2
+                ],
+                "expected_reasoning": "Identify the parent’s preconditions and results, compare them with the subtype’s, and conclude whether the subtype’s preconditions are weaker or equal and its results are at least as strong.",
+                "misconceptions": [
+                  "Assuming that code reuse alone guarantees safe substitution.",
+                  "Believing that a stricter precondition is acceptable if the subtype still implements all methods."
+                ]
+              }
+            ],
+            "adaptation_reason": "The source contains only two core concepts; the blueprint focuses on these and omits incidental examples. The single question targets the application of the subtype substitution principle, aligning with the cognitive target."
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 0.748,
+          "error": "provider_rate_limit"
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": []
+    }
+  ],
+  "semantic_judgments": "not independently scored",
+  "started_utc": "2026-12-05T12:54:46.763145+00:00",
+  "source_fingerprint": "678933890b445277e0479564f5885f2abf2f568bc56d629fca687f6bb1733b19"
+}

@@ -131,6 +131,18 @@ fieldset:disabled .option { cursor: default; }
 .result p { font-size: 11px; line-height: 1.7; color: #b6c3a9; margin: 0; }
 .quiz-feedback { min-width: 0; overflow-wrap: anywhere; }
 .quiz-feedback p + p { margin-top: 8px; }
+.feedback-concept { color: #c5f17c !important; }
+.assessment-review { border-top: 1px solid #35402c; margin-top: 24px; padding-top: 22px; color: #c3ceba; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.assessment-review h4 { font-size: 17px; color: #edf0e9; margin-bottom: 8px; }
+.assessment-review h5 { font-size: 13px; margin: 18px 0 8px; color: #edf0e9; }
+.concept-results { list-style: none; margin: 16px 0; padding: 0; }
+.concept-results li { padding: 12px 0; border-bottom: 1px solid #303b2b; }
+.concept-results li > div { display: flex; justify-content: space-between; gap: 12px; }
+.concept-results p, .assessment-caution { color: #a9b79e; font-size: 11px; margin-top: 6px; }
+.misconception-list { list-style: disc; padding-left: 18px; margin: 14px 0; }
+.assessment-review details { margin-top: 18px; }
+.assessment-review summary { cursor: pointer; color: #c5f17c; }
+.assessment-loading { color: #a9b79e; margin-top: 20px; font-size: 12px; }
 footer { border-top: 1px solid #283322; margin-top: 36px; padding: 24px 0; display: flex; justify-content: space-between; gap: 14px; color: #9aa790; font-size: 9px; line-height: 1.6; }
 .error-banner { display: flex; justify-content: space-between; gap: 15px; background: #321e22; border: 1px solid #95636d; border-radius: 10px; padding: 17px 22px; margin-bottom: 20px; color: #ffdce0; font-size: 12px; }
 .error-banner p { margin: 0; line-height: 1.7; }

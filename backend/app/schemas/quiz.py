@@ -83,12 +83,14 @@ class QuizResponse(BaseModel):
     question: str
     options: list[QuizOption] = Field(min_length=4, max_length=4)
     difficulty: Difficulty | None = None
+    assessment_id: UUID | None = None
 
 
 class QuizSetResponse(BaseModel):
     questions: list[QuizResponse] = Field(
         min_length=MIN_QUESTION_COUNT, max_length=MAX_QUESTION_COUNT
     )
+    assessment_id: UUID | None = None
 
 
 class SubmitAnswerRequest(BaseModel):
@@ -104,3 +106,9 @@ class SubmitAnswerResponse(BaseModel):
     explanation: str | None = None
     selected_option_rationale: str | None = None
     takeaway: str | None = None
+    concept: str | None = None
+    cognitive_level: str | None = None
+    category: str | None = None
+    misconception: str | None = None
+    selected_answer: str | None = None
+    correct_answer: str | None = None

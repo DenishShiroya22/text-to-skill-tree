@@ -1,0 +1,525 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "gradient",
+      "repeat": 1,
+      "error": "provider_timeout",
+      "seconds": 49.282,
+      "usage": {
+        "requests": 7,
+        "input_tokens": 8625,
+        "output_tokens": 1818,
+        "rate_limits": 2
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 4.278,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Gradient Descent and Learning Rate",
+            "summary": "Gradient descent iteratively updates model parameters in the direction opposite to the loss gradient. The learning rate determines step size; too large causes overshoot and non‑convergence, too small slows progress. Multiple local minima mean error reduction does not guarantee reaching the global minimum.",
+            "concepts": [
+              {
+                "name": "Gradient Descent",
+                "objective": "Explain how gradient descent updates parameters to reduce loss",
+                "evidence": "Gradient descent minimizes a model's prediction error by repeatedly updating its parameters opposite the gradient of the loss",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Learning Rate",
+                "objective": "Describe the role of the learning rate in step size and convergence",
+                "evidence": "The learning rate controls the size of each update",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Convergence Behavior",
+                "objective": "Identify how learning rate values affect convergence or divergence",
+                "evidence": "A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "Local vs Global Minima",
+                "objective": "Explain why reducing error does not guarantee reaching the global minimum when multiple local minima exist",
+                "evidence": "With several local minima, reducing error does not guarantee reaching the global minimum",
+                "importance": 3,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "Assuming more updates automatically fix a large learning rate",
+              "Believing that any decrease in loss guarantees the global optimum"
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Describe how the learning rate influences the convergence behavior of gradient descent",
+                "question_type": "cause_effect",
+                "cognitive_level": "understand",
+                "evidence_ids": [
+                  2,
+                  3
+                ],
+                "expected_reasoning": "Explain that a large learning rate can cause overshoot and non‑convergence, while a small rate slows progress, and that neither guarantees the global minimum with multiple local minima.",
+                "misconceptions": [
+                  "Assuming that a larger learning rate always speeds up training",
+                  "Thinking that decreasing loss guarantees the global minimum"
+                ]
+              }
+            ],
+            "adaptation_reason": null
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 45.002,
+          "error": "provider_timeout"
+        }
+      ],
+      "model": "openai/gpt-oss-20b"
+    },
+    {
+      "id": "tcp",
+      "repeat": 1,
+      "questions": [
+        {
+          "question": "Which statement best describes how TCP uses acknowledgments to manage data transmission?",
+          "question_type": "recall",
+          "options": [
+            {
+              "id": "A",
+              "text": "Acknowledgments confirm receipt of data and allow the sender to detect lost segments for retransmission.",
+              "rationale": "This matches the evidence that acknowledgments report receipt and enable retransmission.",
+              "misconception": null,
+              "selection_reason": null
+            },
+            {
+              "id": "B",
+              "text": "Acknowledgments are only used to maintain the order of bytes in the stream.",
+              "rationale": "Acknowledgments also detect loss; this option ignores retransmission.",
+              "misconception": "Acknowledgments are only for ordering, not for loss detection",
+              "selection_reason": "Incorrect focus on ordering alone."
+            },
+            {
+              "id": "C",
+              "text": "Acknowledgments inform the receiver when to send more data.",
+              "rationale": "This describes flow control, not retransmission logic.",
+              "misconception": "Acknowledgments control flow, not loss detection",
+              "selection_reason": "Misapplies acknowledgment purpose."
+            },
+            {
+              "id": "D",
+              "text": "Acknowledgments are sent only after the entire connection is closed.",
+              "rationale": "Acknowledgments are sent for each segment, not just at closure.",
+              "misconception": "Acknowledgments are only for connection termination",
+              "selection_reason": "Confuses acknowledgment timing."
+            }
+          ],
+          "correct_option_id": "A",
+          "explanation": "TCP sends an acknowledgment for each received segment; the sender uses these to confirm receipt and, if an acknowledgment is missing, to infer that a segment was lost and must be retransmitted.",
+          "takeaway": "Acknowledgments serve both ordering and loss detection in TCP.",
+          "concept": "Acknowledgments and Retransmission",
+          "learning_objective": "Describe how acknowledgments enable the sender to detect loss and trigger retransmission",
+          "difficulty": "easy",
+          "evidence": [
+            "Acknowledgments report receipt; a sender can retransmit data when it infers loss."
+          ],
+          "cognitive_level": "remember",
+          "inference": "Recall the sentence that explains acknowledgments and retransmission",
+          "plan_id": 1
+        }
+      ],
+      "seconds": 51.228,
+      "usage": {
+        "requests": 10,
+        "input_tokens": 11585,
+        "output_tokens": 2081,
+        "rate_limits": 4
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 17.199,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "TCP Reliability and Ordering",
+            "summary": "TCP delivers an ordered, reliable byte stream to applications, using sequence numbers, acknowledgments, and retransmission to handle loss and duplicates, but it does not preserve application message boundaries.",
+            "concepts": [
+              {
+                "name": "Sequence Numbers",
+                "objective": "Explain how TCP uses sequence numbers to order bytes and detect duplicates",
+                "evidence": "TCP provides applications with an ordered byte stream. The receiver uses sequence numbers to recognize where bytes belong.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Acknowledgments and Retransmission",
+                "objective": "Describe how acknowledgments enable the sender to detect loss and trigger retransmission",
+                "evidence": "Acknowledgments report receipt; a sender can retransmit data when it infers loss.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Duplicate Suppression",
+                "objective": "Explain why and how the receiver must avoid delivering duplicate bytes",
+                "evidence": "A retransmitted segment can duplicate bytes already received, so the receiver must avoid delivering duplicates.",
+                "importance": 4,
+                "role": "core"
+              },
+              {
+                "name": "Application Framing",
+                "objective": "Clarify that TCP does not preserve application message boundaries and applications must frame data",
+                "evidence": "TCP does not preserve an application's message boundaries: applications must define their own framing.",
+                "importance": 4,
+                "role": "supporting"
+              },
+              {
+                "name": "Reliability vs. Timeliness",
+                "objective": "Distinguish between TCP's reliability guarantee and the lack of a fixed deadline for data arrival",
+                "evidence": "Reliability does not guarantee that data arrives within a fixed deadline.",
+                "importance": 3,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [],
+            "relationships": [],
+            "processes": [],
+            "misconceptions": [
+              "TCP guarantees that data arrives within a fixed deadline",
+              "TCP preserves application message boundaries"
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 2,
+                "learning_objective": "Describe how acknowledgments enable the sender to detect loss and trigger retransmission",
+                "question_type": "recall",
+                "cognitive_level": "remember",
+                "evidence_ids": [
+                  2
+                ],
+                "expected_reasoning": "Recall the sentence that explains acknowledgments and retransmission",
+                "misconceptions": [
+                  "Acknowledgments are only for ordering, not for loss detection"
+                ]
+              }
+            ],
+            "adaptation_reason": null
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 10.122,
+          "result": {
+            "questions": [
+              {
+                "question": "Which statement best describes how TCP uses acknowledgments to manage data transmission?",
+                "question_type": "recall",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "Acknowledgments confirm receipt of data and allow the sender to detect lost segments for retransmission.",
+                    "rationale": "This matches the evidence that acknowledgments report receipt and enable retransmission.",
+                    "misconception": null,
+                    "selection_reason": null
+                  },
+                  {
+                    "id": "B",
+                    "text": "Acknowledgments are only used to maintain the order of bytes in the stream.",
+                    "rationale": "Acknowledgments also detect loss; this option ignores retransmission.",
+                    "misconception": "Acknowledgments are only for ordering, not for loss detection",
+                    "selection_reason": "Incorrect focus on ordering alone."
+                  },
+                  {
+                    "id": "C",
+                    "text": "Acknowledgments inform the receiver when to send more data.",
+                    "rationale": "This describes flow control, not retransmission logic.",
+                    "misconception": "Acknowledgments control flow, not loss detection",
+                    "selection_reason": "Misapplies acknowledgment purpose."
+                  },
+                  {
+                    "id": "D",
+                    "text": "Acknowledgments are sent only after the entire connection is closed.",
+                    "rationale": "Acknowledgments are sent for each segment, not just at closure.",
+                    "misconception": "Acknowledgments are only for connection termination",
+                    "selection_reason": "Confuses acknowledgment timing."
+                  }
+                ],
+                "correct_option_id": "A",
+                "explanation": "TCP sends an acknowledgment for each received segment; the sender uses these to confirm receipt and, if an acknowledgment is missing, to infer that a segment was lost and must be retransmitted.",
+                "takeaway": "Acknowledgments serve both ordering and loss detection in TCP.",
+                "plan_id": 1,
+                "concept_id": 2,
+                "evidence_ids": [
+                  2
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "stage": "review",
+          "seconds": 15.762,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "defensible_option_ids": [
+                  "B"
+                ],
+                "issues": [],
+                "repair": null,
+                "actual_cognitive_level": "remember",
+                "actual_difficulty": "easy",
+                "justification": "Option B correctly states that acknowledgments confirm receipt and enable retransmission of lost segments, matching the notes.",
+                "scores": {
+                  "correctness": 5,
+                  "grounding": 5,
+                  "distractors": 5,
+                  "cognitive_alignment": 5,
+                  "difficulty_alignment": 5,
+                  "clarity": 5,
+                  "educational_value": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "feedback_review",
+          "seconds": 8.142,
+          "result": {
+            "reviews": [
+              {
+                "question_number": 1,
+                "repair": null
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b"
+    },
+    {
+      "id": "oop",
+      "repeat": 1,
+      "error": "provider_timeout",
+      "seconds": 90.004,
+      "usage": {
+        "requests": 13,
+        "input_tokens": 17764,
+        "output_tokens": 4134,
+        "rate_limits": 5
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 24.601,
+          "result": {
+            "source_sufficient": true,
+            "main_topic": "Object‑Oriented Design Principles",
+            "summary": "The notes describe how interfaces define contracts, how subtypes must preserve preconditions and postconditions, why strengthening preconditions breaks substitutability, and how composition can avoid subtype pitfalls by delegating without asserting a subtype relationship.",
+            "concepts": [
+              {
+                "name": "Interface Contract",
+                "objective": "Explain what an interface specifies and why clients rely on it.",
+                "evidence": "An interface specifies operations clients may rely on, while implementations can differ.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Subtype Liskov Substitution",
+                "objective": "Describe the requirement that a subtype must not strengthen preconditions or weaken postconditions.",
+                "evidence": "A subtype should honor the promises of its parent type: it must not require stronger preconditions or weaken promised results.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Precondition Strengthening Violation",
+                "objective": "Illustrate how rejecting amounts below 100 violates the parent’s contract and breaks substitutability.",
+                "evidence": "Suppose a parent accepts every nonnegative amount for a deposit. A purported subtype that rejects amounts below 100 strengthens the precondition and cannot safely replace the parent for all existing clients.",
+                "importance": 5,
+                "role": "core"
+              },
+              {
+                "name": "Composition vs Inheritance",
+                "objective": "Explain how composition delegates work without asserting a subtype relationship.",
+                "evidence": "Composition instead places one object inside another and delegates work without asserting a subtype relationship.",
+                "importance": 4,
+                "role": "supporting"
+              },
+              {
+                "name": "Substitution Safety",
+                "objective": "Clarify that reusing code alone does not guarantee safe substitution.",
+                "evidence": "Reusing code alone does not prove that substitution is safe.",
+                "importance": 4,
+                "role": "supporting"
+              }
+            ],
+            "definitions": [
+              "Interface: a set of operations that a client can rely on, independent of implementation.",
+              "Subtype: a type that inherits from a parent type and must preserve its contract.",
+              "Precondition: a requirement that must hold before a method executes.",
+              "Postcondition: a guarantee about the state after method execution.",
+              "Composition: embedding one object within another and delegating calls to it."
+            ],
+            "relationships": [
+              "Interface contracts are inherited by subtypes.",
+              "Subtype must not strengthen preconditions or weaken postconditions.",
+              "Composition avoids subtype relationships by delegation."
+            ],
+            "processes": [
+              "Check that a subtype’s preconditions are no stronger than the parent’s.",
+              "Verify that postconditions are at least as strong as the parent’s."
+            ],
+            "misconceptions": [
+              "Assuming any code reuse implies substitutability.",
+              "Believing that a stricter precondition is always better.",
+              "Thinking composition automatically guarantees safety."
+            ],
+            "comparisons": [],
+            "applications": [],
+            "unresolved_claims": [],
+            "supported_question_count": 1,
+            "planned_questions": [
+              {
+                "plan_id": 1,
+                "concept_id": 3,
+                "learning_objective": "Demonstrate why a subtype that rejects amounts below 100 cannot replace its parent in all client contexts.",
+                "question_type": "cause_effect",
+                "cognitive_level": "apply",
+                "evidence_ids": [
+                  3
+                ],
+                "expected_reasoning": "The student will reason that the parent accepts any nonnegative amount, so a client may pass 50. The subtype would reject it, causing a failure that the client was not prepared for, thus violating substitutability.",
+                "misconceptions": [
+                  "Assuming the subtype’s stricter rule is an improvement.",
+                  "Believing the client can handle the rejection without error."
+                ]
+              }
+            ],
+            "adaptation_reason": "The source provides a single concrete example; only one question can be reliably supported."
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 19.662,
+          "result": {
+            "questions": [
+              {
+                "question": "A parent class accepts any nonnegative amount for a deposit operation. A subclass attempts to replace the parent but rejects amounts below 100. Why does this subclass fail to be a safe substitute for the parent in all client contexts?",
+                "question_type": "cause_effect",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "Because the subclass introduces a stricter precondition, clients that rely on the parent’s broader contract may pass values like 50, causing the subclass to reject the call and break client expectations.",
+                    "rationale": "The subclass’s stronger precondition violates Liskov substitution, leading to runtime failures for clients that assume the parent accepts all nonnegative amounts.",
+                    "misconception": "Assuming the stricter rule is an improvement.",
+                    "selection_reason": "Correctly identifies the cause of substitutability failure."
+                  },
+                  {
+                    "id": "B",
+                    "text": "Because the subclass’s implementation is more efficient, it can handle all client requests faster than the parent.",
+                    "rationale": "Efficiency does not address contract compatibility; substitutability depends on behavior, not performance.",
+                    "misconception": "Believing performance improvements justify contract changes.",
+                    "selection_reason": "Incorrect focus on performance rather than contract."
+                  },
+                  {
+                    "id": "C",
+                    "text": "Because the subclass inherits all methods from the parent, it automatically satisfies the parent’s contract.",
+                    "rationale": "Inheritance does not guarantee that overridden methods respect the original preconditions; the subclass must still honor them.",
+                    "misconception": "Assuming inheritance ensures contract compliance.",
+                    "selection_reason": "Misunderstands the role of inheritance versus contract adherence."
+                  },
+                  {
+                    "id": "D",
+                    "text": "Because the subclass can delegate to the parent’s implementation for amounts below 100, it remains compatible.",
+                    "rationale": "Delegation would still require the subclass to accept the call; rejecting it first violates the contract before delegation can occur.",
+                    "misconception": "Thinking delegation can bypass precondition checks.",
+                    "selection_reason": "Incorrect assumption about delegation’s effect on preconditions."
+                  }
+                ],
+                "correct_option_id": "A",
+                "explanation": "The parent’s contract allows any nonnegative amount; a client may pass 50. The subclass rejects 50, causing a failure the client was not prepared for, thus violating Liskov substitution. This demonstrates why strengthening preconditions breaks substitutability.",
+                "takeaway": "A subtype must not strengthen preconditions; otherwise it cannot safely replace its parent in all client contexts.",
+                "plan_id": 1,
+                "concept_id": 3,
+                "evidence_ids": [
+                  3
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "stage": "draft",
+          "seconds": 44.76,
+          "result": {
+            "questions": [
+              {
+                "question": "A parent class accepts any nonnegative amount for a deposit operation. A subclass attempts to replace the parent but rejects amounts below 100. Why does this subclass fail to be a safe substitute for the parent in all client contexts?",
+                "question_type": "cause_effect",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "Because the subclass uses a different data type for the amount, causing type errors in clients.",
+                    "rationale": "The issue is not about data types but about contract violation.",
+                    "misconception": "Confusing type mismatch with precondition strengthening.",
+                    "selection_reason": "Incorrect assumption that type change causes substitutability failure."
+                  },
+                  {
+                    "id": "B",
+                    "text": "Because the subclass’s method signature is different, so clients cannot call it.",
+                    "rationale": "Method signatures are the same; the problem is the precondition change.",
+                    "misconception": "Assuming signature change is the cause of substitutability failure.",
+                    "selection_reason": "Incorrect focus on signature rather than precondition."
+                  },
+                  {
+                    "id": "C",
+                    "text": "Because the subclass strengthens the precondition by rejecting amounts below 100, so a client that passes 50 will fail unexpectedly.",
+                    "rationale": "This directly reflects the Liskov Substitution Principle: a subtype must not require stronger preconditions.",
+                    "misconception": "Believing the stricter rule is an improvement or that clients can handle the rejection.",
+                    "selection_reason": "Correct answer."
+                  },
+                  {
+                    "id": "D",
+                    "text": "Because the subclass does not override all parent methods, leading to incomplete functionality.",
+                    "rationale": "Missing overrides do not affect substitutability if the contract is honored.",
+                    "misconception": "Thinking incomplete implementation causes substitutability issues.",
+                    "selection_reason": "Incorrect assumption about method coverage."
+                  }
+                ],
+                "correct_option_id": "C",
+                "explanation": "The parent accepts any nonnegative amount; a client may deposit 50. The subclass rejects 50, violating the parent’s promise and breaking substitutability. This is a classic precondition strengthening violation.",
+                "takeaway": "A subtype must not strengthen preconditions; otherwise it cannot safely replace its parent for all clients.",
+                "plan_id": 1,
+                "concept_id": 3,
+                "evidence_ids": [
+                  3
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "model": "openai/gpt-oss-20b"
+    }
+  ],
+  "semantic_judgments": "not independently scored"
+}

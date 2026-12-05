@@ -1,5 +1,34 @@
 # Phase 2 engineering handoff
 
+## Phase 2.5 — implemented assessment engine, experimental calibration
+
+The implementation adds planned assessment coverage, explicit cognitive levels, misconception metadata, randomized blind verification, weighted quality gates, request budgets, server-side concept review, and fresh weak-topic practice. It preserves the existing stack, generation model, question-count controls, persona teaching, public question shape, opaque IDs, grading, expiry, and selective repair. No graph, permanent profile, authentication or database was added.
+
+### Audit and root causes
+
+The baseline was clean `main` at `b1c762746f7293aacf5d556ed8b5e2a5aeee20bd`. Existing tests passed (150 backend, 50 frontend). Source inspection confirmed concept extraction, exact quote checks, distinct option IDs, shuffling for users, separate blind solving, private explanations, feedback audit and one selective repair. Weaknesses were unplanned objective coverage, no cognitive allocation or independent cognitive classification, no scored rejection threshold, answer options retaining generator labels/order during review, only light duplicate checks, and no concept-level assessment records. Grading was already correct and idempotent; the frontend already rendered supplied explanation fields. Missing explanations in an old screenshot alone did not prove the current component was broken.
+
+### Reused and new components
+
+- `app/schemas/quiz_quality.py`: reuses analysis, draft and review models; adds blueprint plans, importance, Bloom levels, distractor misconceptions, actual-level review and rubric scores. Evidence normalization permits Unicode punctuation/whitespace equivalents, not invented quotes.
+- `app/services/quiz_quality.py`: combines analysis and planning in the existing first call; attaches plan metadata server-side; runs deterministic checks before blind review; shuffles/relabels options and withholds all key/rationale/inference metadata. It preserves accepted questions and repairs only failed plan IDs. Feedback is separately audited before publication.
+- `app/services/assessment_rules.py`: configurable cognitive allocation, normalized/purpose-paraphrase similarity, and answer-length/absolute-language cues. Semantic duplicates and factual entailment remain model judgments.
+- `app/services/assessment_budget.py` and `llm_service.py`: count actual HTTP requests and reported tokens, including retries; apply deadlines/output ceilings; optionally use a separate Groq verifier. Secret/source data is omitted from normal logs. Normal preparation remains four structured stages, not a new multi-agent workflow.
+- `app/storage/quiz_store.py` and `schemas/assessment.py`: group questions into an expiring assessment, deterministically calculate scores and concept/cognitive/category groups, retain indicated misconceptions and corrective review notes, and derive weak topics from recorded answers. Summary requests require completion, and one correct answer does not demonstrate mastery.
+- `api/routes/quiz.py`: adds completed-assessment review and targeted practice endpoints. Weak topics cannot be supplied by the client. Practice retains source, studied lesson and persona, supplies previous objectives/questions to planning/review, and keeps the previous assessment unchanged.
+- `frontend/.../AssessmentResults.tsx`, `QuizPanel.tsx`, API types and Zustand: show explanations, selected/correct answer text, concepts after grading, cautious diagnostics and review notes; request five fresh weak-topic questions; handle loading, retries, stale responses and preserved results after failures. No fabricated progress percentages are shown.
+- `evaluation/assessment_benchmark.py`, `assessment_metrics.py`, `assessment_cases.json`: opt-in, budgeted live evaluation with stage traces, synthetic cases, held-out labels, expected facts/probes, per-request tokens and separate measurement categories. See [PHASE25_RESULTS.md](backend/evaluation/PHASE25_RESULTS.md) for actual results and unresolved limitations.
+
+### Integration boundary for Phase 3
+
+An opaque assessment ID can be used to retrieve immutable recorded answer outcomes and concept diagnostics until expiry. “Demonstrated understanding” is a cautious label for at least two correct observations with no mistakes in this assessment, not a validated mastery score. Phase 3 should consume these outcomes through a separate policy only after benchmark calibration and stronger live reliability. Do not implement unlocking based solely on a perfect quiz score. This milestone's software implementation is ready for continued evaluation; educational readiness for high-confidence node unlocking is not established.
+
+### Final local validation and observed live results
+
+On 2026-12-05, 228 backend tests and 56 frontend tests passed, with Ruff lint/format, ESLint, TypeScript, production build and whitespace checks passing. The final three-case live pilot returned one case and encountered provider rate limits on two. Manual inspection still found an unsupported convergence guarantee in the accepted item. A held-out five-question request failed at analysis with a provider rate limit. These are unresolved semantic-review and availability limitations, not evidence that the educational acceptance targets have been achieved. Full measured comparisons, raw reports, reproduction commands and browser-check limits are in [the Phase 2.5 results](backend/evaluation/PHASE25_RESULTS.md).
+
+The sections below document earlier deliveries and their historical checks.
+
 ## Quiz quality update — 2026-11-09
 
 All quiz entry points use concept analysis, exact source quotes, a draft, a blinded solver, and a separate feedback audit. One repair pass replaces only rejected questions. Tutor quizzes use the original notes for facts and the generated lesson for scope. Difficulty defaults to medium, and the website retains the 5–20 question selector. API callers who need the original one-question shape can use `POST /api/quiz/generate/single`. Grading is local and returns reviewed explanations only after submission.
