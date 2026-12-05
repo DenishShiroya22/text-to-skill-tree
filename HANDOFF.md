@@ -1,5 +1,15 @@
 # Phase 2 engineering handoff
 
+## Phase 2.6 — implemented safeguards, live acceptance blocked
+
+Starting revision: `3128c21bf4e39395ef97e930134eac97e46b0eb2`; its 228 backend and 56 frontend tests passed. The new full suite passes **263 backend tests and 56 frontend tests**, plus Ruff lint/format, ESLint, TypeScript and production build. Existing frontend design, personas, assessment APIs, grading, diagnostics and practice remain intact. The configured generation model, existing local `.env` and dependencies are unchanged. No Phase 3 work was added.
+
+Actual five-question rate diagnostics identified **daily token exhaustion**: 198,844 / 200,000 used, 2,321 requested, despite a full 8,000-token minute bucket and 912 daily requests remaining. A later trial received one enum-invalid analysis response and then another daily-token rejection (200,000 used, 1,420-second Retry-After). It stopped before the other three subjects. The older pilot's individual 429 classes cannot be reconstructed because its reports lacked headers.
+
+The exact historical “small learning rate ensures convergence” item now has a retained regression fixture and fails before AI review. General safeguards compare certainty with evidence; blind review requires per-option entailment/contradiction/underdetermination, exact evidence and missing assumptions. Feedback no longer assumes the proposed key is correct. New shared per-model cooldown/pacing and serialized calls bound retries and preserve local budget errors through the SDK. Default Instructor structural retries decrease from two to one. Full notes remain available to planning/blind solving; drafting/feedback omit redundant metadata and select whole evidence/qualification contexts for long inputs.
+
+The offline real-SDK replay measured input-message characters down 4.45% (short source) and 22.97% (long layout fixture), with four simulated calls on both revisions and **zero provider calls**. Actual completed-quiz tokens, speed and quality improvement are unmeasured: neither live five-question attempt returned a quiz. Do not treat the empty acceptance sample as meeting the zero-defect target. See [PHASE26_RESULTS.md](backend/evaluation/PHASE26_RESULTS.md) for exact diagnostics, raw reports, commands, source fingerprints, test coverage and limitations. Phase 3 remains deferred until representative complete quizzes can be independently reviewed under recovered quotas.
+
 ## Phase 2.5 — implemented assessment engine, experimental calibration
 
 The implementation adds planned assessment coverage, explicit cognitive levels, misconception metadata, randomized blind verification, weighted quality gates, request budgets, server-side concept review, and fresh weak-topic practice. It preserves the existing stack, generation model, question-count controls, persona teaching, public question shape, opaque IDs, grading, expiry, and selective repair. No graph, permanent profile, authentication or database was added.

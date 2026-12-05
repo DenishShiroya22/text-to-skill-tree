@@ -115,6 +115,12 @@ def provider_json(payload, body=None):
                 )
                 for key in item["defensible_option_ids"]
             ]
+            mapping = {
+                old: next(option["id"] for option in question["options"] if option["text"] == text)
+                for old, text in original_texts.items()
+            }
+            for check in item["option_checks"]:
+                check["id"] = mapping[check["id"]]
     return json.dumps(data)
 
 
@@ -180,7 +186,16 @@ def draft_payload(count=1, difficulty="medium"):
 
 def feedback_review_payload(count=1, repair=None):
     return FeedbackReviewSchema(
-        reviews=[{"question_number": i, "repair": repair} for i in range(1, count + 1)]
+        reviews=[
+            {
+                "question_number": i,
+                "repair": repair,
+                "answer_supported": not bool(repair),
+                "claims_supported": not bool(repair),
+                "evidence_quote": SOURCE,
+            }
+            for i in range(1, count + 1)
+        ]
     )
 
 
@@ -203,6 +218,16 @@ def review_payload(count=1, difficulty="medium"):
                     "clarity": 5,
                     "educational_value": 5,
                 },
+                "option_checks": [
+                    {
+                        "id": label,
+                        "verdict": "entailed" if label == "B" else "contradicted",
+                        "reason": "Use the source's stated direction.",
+                        "evidence_quote": SOURCE,
+                        "missing_assumptions": [],
+                    }
+                    for label in ("A", "B", "C", "D")
+                ],
             }
             for index in range(1, count + 1)
         ]

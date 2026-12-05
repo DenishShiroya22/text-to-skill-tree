@@ -1,0 +1,92 @@
+{
+  "count": 5,
+  "results": [
+    {
+      "id": "gradient",
+      "repeat": 1,
+      "error": "provider_rate_limit",
+      "seconds": 5.563,
+      "usage": {
+        "requests": 2,
+        "input_tokens": 2045,
+        "output_tokens": 1022,
+        "rate_limits": 1
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 5.562,
+          "error": "provider_rate_limit"
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": [
+        {
+          "stage": "analysis",
+          "types": [
+            "literal_error"
+          ],
+          "count": 1,
+          "rules": [
+            "schema"
+          ]
+        }
+      ],
+      "http_events": [
+        {
+          "stage": "analysis",
+          "status": 200,
+          "limits": {
+            "limit_requests": 1000.0,
+            "remaining_requests": 919.0,
+            "limit_tokens": 8000.0,
+            "remaining_tokens": 5796.0,
+            "reset_requests_seconds": 6998.4,
+            "reset_tokens_seconds": 16.53,
+            "kind": "unknown"
+          },
+          "prompt_characters": 8888,
+          "input_tokens": 2045,
+          "output_tokens": 1022
+        },
+        {
+          "stage": "analysis",
+          "status": 429,
+          "limits": {
+            "limit_requests": 1000.0,
+            "remaining_requests": 919.0,
+            "limit_tokens": 8000.0,
+            "remaining_tokens": 5156.0,
+            "retry_after_seconds": 1420.0,
+            "reset_requests_seconds": 6998.4,
+            "reset_tokens_seconds": 21.33,
+            "kind": "tokens_per_day",
+            "limit": 200000.0,
+            "used": 200000.0,
+            "requested": 3287.0
+          },
+          "prompt_characters": 14643
+        }
+      ]
+    }
+  ],
+  "semantic_judgments": "not independently scored",
+  "started_utc": "2026-12-05T13:26:05.469592+00:00",
+  "source_fingerprint": "14bf4281e5005694cd0cebecaa120bba6dc72ebd450abf2632bb9a12783f6bcf",
+  "stopped_reason": "provider_cooldown",
+  "unattempted_cases": [
+    {
+      "id": "deadlock",
+      "repeat": 1
+    },
+    {
+      "id": "normalization",
+      "repeat": 1
+    },
+    {
+      "id": "photosynthesis",
+      "repeat": 1
+    }
+  ]
+}

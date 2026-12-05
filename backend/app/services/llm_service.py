@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import math
 from time import perf_counter
 from typing import Any, TypeVar
 
@@ -24,6 +25,7 @@ from app.schemas.lesson import LessonSchema
 from app.schemas.quiz import Difficulty
 from app.schemas.quiz_quality import QuizDraftBatch
 from app.services.assessment_budget import current_budget
+from app.services.provider_limits import ProviderWindow, rate_snapshot, seconds
 from app.services.quiz_quality import generate_verified_quiz
 
 ResponseModel = TypeVar("ResponseModel", bound=BaseModel)
@@ -35,13 +37,7 @@ for retry_logger in ("instructor.v2.retry", "instructor.core.retry"):
 
 
 def retry_delay(error: RateLimitError) -> float | None:
-    try:
-        seconds = float(error.response.headers.get("retry-after", ""))
-    except ValueError:
-        return None
-    if not 0 <= seconds <= 30:
-        return None
-    return seconds
+    return seconds(error.response.headers.get("retry-after"))
 
 
 def retry_cause(error: InstructorRetryException) -> Exception:
@@ -67,6 +63,14 @@ def log_parse_error(stage: str, error: Exception) -> None:
 
 
 def provider_error(exc: Exception, artifact: str = "quiz") -> AppError:
+    # HTTP hooks run inside the SDK, which wraps their local failures as connection errors.
+    cause = exc
+    seen = set()
+    while cause is not None and id(cause) not in seen:
+        if isinstance(cause, AppError):
+            return cause
+        seen.add(id(cause))
+        cause = cause.__cause__
     if isinstance(exc, AppError):
         return exc
     if isinstance(exc, (APITimeoutError, TimeoutError)):
@@ -76,8 +80,26 @@ def provider_error(exc: Exception, artifact: str = "quiz") -> AppError:
             503, "provider_authentication", "The AI service credentials need attention."
         )
     if isinstance(exc, RateLimitError):
+        snapshot = rate_snapshot(exc.response.headers, exc.body)
+        delay = snapshot.get("retry_after_seconds")
+        kind = snapshot["kind"]
+        message = (
+            "The AI service daily token limit has been reached."
+            if kind == "tokens_per_day"
+            else "The AI service daily request limit has been reached."
+            if kind == "requests_per_day"
+            else "The AI service is rate limited."
+        )
+        message += (
+            f" Try again in {math.ceil(delay)} seconds."
+            if delay is not None
+            else " Try again later."
+        )
         return AppError(
-            429, "provider_rate_limit", "The AI service is busy. Please try again later."
+            429,
+            "provider_rate_limit",
+            message,
+            math.ceil(delay) if delay is not None else None,
         )
     if isinstance(exc, APIConnectionError):
         return AppError(503, "provider_unavailable", "The AI service is temporarily unreachable.")
@@ -108,6 +130,7 @@ class LLMService:
     def __init__(self, settings: Settings, configuration_valid: bool = True):
         self.settings = settings
         self.configuration_valid = configuration_valid
+        self._windows: dict[str, ProviderWindow] = {}
 
     def check_configuration(self) -> None:
         if (
@@ -186,12 +209,51 @@ class LLMService:
         )
         start = perf_counter()
         usage = None
-        try:
-            async with asyncio.timeout(self.settings.generation_deadline_seconds):
-                budget = current_budget.get()
-                hooks = (
-                    {"request": [budget.request], "response": [budget.response]} if budget else {}
+        window = self._windows.setdefault(model, ProviderWindow())
+        wait_used = 0.0
+
+        async def before_request(request):
+            nonlocal wait_used
+            # Instructor's real outgoing messages include its schema and any repair history.
+            payload = json.loads(request.content)
+            estimate = math.ceil(
+                len(json.dumps(payload.get("messages", []), ensure_ascii=False)) / 4
+            )
+            delay = window.wait(estimate)
+            if delay > self.settings.provider_max_wait_seconds - wait_used:
+                raise AppError(
+                    429,
+                    "provider_rate_limit",
+                    f"The AI service is rate limited. Try again in {math.ceil(delay)} seconds.",
+                    math.ceil(delay),
                 )
+            if delay:
+                logger.info(
+                    "provider_pacing stage=%s kind=%s wait_seconds=%.2f", stage, window.kind, delay
+                )
+                await asyncio.sleep(delay)
+                wait_used += delay
+            budget = current_budget.get()
+            if budget:
+                await budget.request(request)
+
+        async def after_response(response):
+            await response.aread()
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            snapshot = rate_snapshot(response.headers, body)
+            window.observe(response.status_code, snapshot)
+            if response.status_code == 429:
+                logger.info("provider_limit stage=%s diagnostics=%s", stage, snapshot)
+            budget = current_budget.get()
+            if budget:
+                await budget.response(response)
+
+        try:
+            async with asyncio.timeout(self.settings.generation_deadline_seconds), window.lock:
+                hooks = {"request": [before_request], "response": [after_response]}
                 async with (
                     httpx.AsyncClient(event_hooks=hooks) as transport,
                     AsyncGroq(
@@ -214,14 +276,14 @@ class LLMService:
                         ],
                         temperature=temperature,
                         max_tokens=min(max_tokens, self.settings.assessment_max_output_tokens),
-                        max_retries=2,
+                        max_retries=self.settings.provider_validation_retries,
                         context=context,
                         **provider_options,
                     )
                     if stage is None:
                         return await client.chat.completions.create(**parameters)
                     client.on("parse:error", lambda error, **_: log_parse_error(stage, error))
-                    for attempt in range(3):
+                    for attempt in range(self.settings.provider_rate_retries + 1):
                         try:
                             (
                                 parsed,
@@ -236,15 +298,20 @@ class LLMService:
                             delay = (
                                 retry_delay(cause) if isinstance(cause, RateLimitError) else None
                             )
-                            if attempt == 2 or delay is None:
+                            if (
+                                attempt == self.settings.provider_rate_retries
+                                or delay is None
+                                or delay > self.settings.provider_max_wait_seconds - wait_used
+                            ):
                                 raise
-                            # Give the provider's rolling window time to settle after its
-                            # advertised delay. Repeated short 429s get a wider buffer.
-                            delay = 0.25 if delay == 0 else min(30, delay + 2 + 4 * attempt)
+                            delay = max(0.25, delay) + 0.1 * attempt
+                            if delay > self.settings.provider_max_wait_seconds - wait_used:
+                                raise
                             logger.info(
                                 "quiz_stage rate_limited stage=%s wait_seconds=%.2f", stage, delay
                             )
                             await asyncio.sleep(delay)
+                            wait_used += delay
                         else:
                             usage = completion.usage
                             return parsed

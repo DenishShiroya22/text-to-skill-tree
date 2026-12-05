@@ -4,7 +4,7 @@ import math
 import re
 from difflib import SequenceMatcher
 
-from app.schemas.quiz_quality import CognitiveLevel, QuizDraft, normalized
+from app.schemas.quiz_quality import CognitiveLevel, QuizDraft, normalize_evidence, normalized
 
 LEVELS: tuple[CognitiveLevel, ...] = ("remember", "understand", "apply", "analyze")
 DEFAULT_TARGETS = {
@@ -12,6 +12,68 @@ DEFAULT_TARGETS = {
     "medium": [10, 40, 40, 10],
     "hard": [0, 20, 40, 40],
 }
+
+
+def asserts_certainty(text: str) -> bool:
+    """Conservative language check, not a logical entailment classifier."""
+    for clause in re.split(r"[.!?;]|\bbut\b", text.casefold()):
+        for match in re.finditer(
+            r"\b(?:ensures?|guarantee[sd]?|always|necessarily|inevitably|certainly|prevents?)\b",
+            clause,
+        ):
+            prefix = clause[: match.start()].split()[-4:]
+            suffix = clause[match.end() :].split()[:2]
+            if (
+                not set(prefix)
+                & {
+                    "not",
+                    "no",
+                    "never",
+                    "cannot",
+                    "can't",
+                    "may",
+                    "might",
+                    "can",
+                    "could",
+                    "without",
+                }
+                and "not" not in suffix
+            ):
+                return True
+    return False
+
+
+def stronger_than_evidence(claim: str, evidence: str) -> bool:
+    return asserts_certainty(claim) and not asserts_certainty(evidence)
+
+
+def evidence_context(source: str, quotes: list[str]) -> str:
+    """Retain evidence neighbours and explicit source qualifications; never truncate a quote."""
+    if len(source) <= 3000 or not quotes:
+        return source
+    paragraphs = re.split(r"\n\s*\n", source)
+    selected = set()
+    for quote in quotes:
+        matches = [
+            i
+            for i, paragraph in enumerate(paragraphs)
+            if normalize_evidence(quote) in normalize_evidence(paragraph)
+        ]
+        if not matches:
+            return source
+        for index in matches:
+            selected.update(range(max(0, index - 1), min(len(paragraphs), index + 2)))
+    # A qualification may occur far from the supporting quotation. Keep explicit
+    # exceptions/conditions even when their topic was not selected by the planner.
+    qualifications = re.compile(
+        r"\b(if|unless|except|only|not|cannot|without|provided|assuming|however|"
+        r"necessary|sufficient|may|might|can|when)\b",
+        re.I,
+    )
+    for index, paragraph in enumerate(paragraphs):
+        if qualifications.search(paragraph):
+            selected.update(range(max(0, index - 1), min(len(paragraphs), index + 2)))
+    return "\n\n".join(paragraphs[i] for i in sorted(selected))
 
 
 def allocate_levels(count: int, weights: list[int]) -> dict[CognitiveLevel, int]:
@@ -70,6 +132,15 @@ def deterministic_issues(
     correct_text = next(
         option.text for option in question.options if option.id == question.correct_option_id
     )
+    if stronger_than_evidence(correct_text, " ".join(question.evidence)):
+        issues.append(
+            "source_entailment: answer asserts certainty beyond its evidence; "
+            "qualify the claim and supply the stated conditions"
+        )
+    for text in (question.explanation, question.takeaway):
+        if stronger_than_evidence(text, " ".join(question.evidence)):
+            issues.append("source_entailment: feedback strengthens the source into a guarantee")
+            break
     absolutes = re.compile(r"\b(always|never|instantly|guarantees?|inevitably)\b", re.IGNORECASE)
     if (
         not absolutes.search(correct_text)

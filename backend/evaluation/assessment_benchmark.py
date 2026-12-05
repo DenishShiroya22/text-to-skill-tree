@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tarfile
@@ -17,6 +18,18 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = Path(__file__).with_name("assessment_cases.json")
+rate_snapshot = runpy.run_path(str(ROOT / "app/services/provider_limits.py"))["rate_snapshot"]
+
+
+def stop_for_cooldown(result):
+    return result.get("error") == "provider_rate_limit" or any(
+        event["status"] == 429
+        and (
+            event["limits"]["kind"] in {"tokens_per_day", "requests_per_day"}
+            or event["limits"].get("retry_after_seconds", 0) > 30
+        )
+        for event in result.get("http_events", [])
+    )
 
 
 async def worker(case, count, budget, verifier_model=None):
@@ -30,6 +43,9 @@ async def worker(case, count, budget, verifier_model=None):
     metrics = {"requests": 0, "input_tokens": 0, "output_tokens": 0, "rate_limits": 0}
     stages = []
     validation_failures = []
+    http_events = []
+    pending = {}
+    active_stage = None
     from pydantic import ValidationError
 
     def parsed_error(stage, error):
@@ -65,12 +81,27 @@ async def worker(case, count, budget, verifier_model=None):
         if metrics["requests"] >= budget:
             raise AppError(429, "benchmark_budget", "Benchmark request budget exhausted.")
         metrics["requests"] += 1
+        body = json.loads(request.content)
+        pending["prompt_characters"] = len(json.dumps(body.get("messages", []), ensure_ascii=False))
 
     async def on_response(response):
         metrics["rate_limits"] += int(response.status_code == 429)
+        await response.aread()
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        event = {
+            "stage": active_stage,
+            "status": response.status_code,
+            "limits": rate_snapshot(response.headers, body),
+        }
+        event.update(pending)
+        http_events.append(event)
         if response.is_success:
-            await response.aread()
-            usage = response.json().get("usage") or {}
+            usage = body.get("usage") or {}
+            event["input_tokens"] = usage.get("prompt_tokens") or 0
+            event["output_tokens"] = usage.get("completion_tokens") or 0
             metrics["input_tokens"] += usage.get("prompt_tokens") or 0
             metrics["output_tokens"] += usage.get("completion_tokens") or 0
 
@@ -85,8 +116,10 @@ async def worker(case, count, budget, verifier_model=None):
     create = service._create
 
     async def measured(*args, **kwargs):
+        nonlocal active_stage
         start = perf_counter()
         stage = kwargs.get("stage")
+        active_stage = stage
         try:
             result = await create(*args, **kwargs)
             stages.append(
@@ -124,6 +157,7 @@ async def worker(case, count, budget, verifier_model=None):
         model=service.settings.groq_model,
         verifier_model=service.settings.groq_verifier_model or service.settings.groq_model,
         validation_failures=validation_failures,
+        http_events=http_events,
     )
     return result
 
@@ -211,6 +245,7 @@ def main():
         ).hexdigest(),
     }
     remaining = args.max_requests
+    stop = False
     for repeat in range(args.repeats):
         for case_id in args.ids:
             if remaining <= 0:
@@ -243,6 +278,9 @@ def main():
             result = json.loads(completed.stdout)
             remaining -= result["usage"]["requests"]
             report["results"].append({"id": case_id, "repeat": repeat + 1, **result})
+            if stop_for_cooldown(result):
+                report["stopped_reason"] = "provider_cooldown"
+                stop = True
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(
                 json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -254,10 +292,25 @@ def main():
                 result["usage"],
                 flush=True,
             )
+            if stop:
+                break
             if args.pause and (case_id != args.ids[-1] or repeat != args.repeats - 1):
                 import time
 
                 time.sleep(args.pause)
+        if stop:
+            break
+    report["unattempted_cases"] = [
+        {"id": case_id, "repeat": repeat + 1}
+        for repeat in range(args.repeats)
+        for case_id in args.ids
+        if not any(
+            row["id"] == case_id and row["repeat"] == repeat + 1 for row in report["results"]
+        )
+    ]
+    args.output.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     if snapshot:
         snapshot.cleanup()
 

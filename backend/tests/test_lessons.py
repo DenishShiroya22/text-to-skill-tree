@@ -321,7 +321,7 @@ async def test_real_instructor_rejects_bad_lesson_after_retries():
             response = await client.post("/api/lessons/generate", json={"text": SOURCE})
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "invalid_lesson"
-    assert len(calls) == 3
+    assert len(calls) == 2
 
 
 async def test_instructor_retries_when_lesson_ignores_persona_style(lesson):
@@ -352,7 +352,7 @@ async def test_instructor_retries_when_lesson_ignores_persona_style(lesson):
             result = await client.post("/api/lessons/generate", json={"text": SOURCE})
     assert result.status_code == 502
     assert result.json()["error"]["code"] == "invalid_lesson"
-    assert len(calls) == 3
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize(
@@ -374,8 +374,10 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, coun
         else:
             data = json.loads(body["messages"][1]["content"])
             assert data["original_notes"] == SOURCE
-            if stage in (3, 4):
+            if stage == 4:
                 assert data["studied_lesson"] == lesson.as_quiz_source()
+            if stage == 3:
+                assert data["studied_objectives"]
             if stage == 3:
                 assert data["question_count"] == count
             elif stage == 4:

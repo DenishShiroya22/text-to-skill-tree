@@ -246,6 +246,24 @@ class QualityScores(StrictModel):
         )
 
 
+class OptionCheck(StrictModel):
+    id: OptionId
+    verdict: Literal["entailed", "contradicted", "underdetermined"]
+    reason: Short
+    evidence_quote: Quote | None
+    missing_assumptions: list[Short] = Field(max_length=3)
+
+    @model_validator(mode="after")
+    def check_evidence(self, info: ValidationInfo) -> Self:
+        if self.evidence_quote:
+            check_quotes([self.evidence_quote], info)
+        if self.verdict == "entailed" and (not self.evidence_quote or self.missing_assumptions):
+            raise ValueError(
+                "Entailed options require exact source evidence and no missing assumptions"
+            )
+        return self
+
+
 class QuestionReview(StrictModel):
     question_number: int = Field(ge=1, le=MAX_QUESTION_COUNT)
     defensible_option_ids: list[OptionId] = Field(max_length=4)
@@ -255,9 +273,12 @@ class QuestionReview(StrictModel):
     actual_difficulty: Difficulty
     justification: Detail
     scores: QualityScores
+    option_checks: list[OptionCheck] = Field(min_length=4, max_length=4)
 
     @model_validator(mode="after")
     def report_issues(self) -> Self:
+        if {item.id for item in self.option_checks} != {"A", "B", "C", "D"}:
+            raise ValueError("Audit every option exactly once")
         if len(set(self.defensible_option_ids)) != len(self.defensible_option_ids):
             raise ValueError("Do not repeat option IDs")
         if (self.issues or len(self.defensible_option_ids) != 1) and not self.repair:
@@ -278,6 +299,19 @@ class QuizReviewSchema(StrictModel):
 class FeedbackReview(StrictModel):
     question_number: int = Field(ge=1, le=MAX_QUESTION_COUNT)
     repair: Detail | None
+    answer_supported: bool
+    claims_supported: bool
+    evidence_quote: Quote | None
+
+    @model_validator(mode="after")
+    def validate_support(self, info: ValidationInfo) -> Self:
+        if self.evidence_quote:
+            check_quotes([self.evidence_quote], info)
+        if not self.repair and (
+            not self.answer_supported or not self.claims_supported or not self.evidence_quote
+        ):
+            raise ValueError("Unsupported answers or feedback require repair")
+        return self
 
 
 class PlannedQuestion(StrictModel):

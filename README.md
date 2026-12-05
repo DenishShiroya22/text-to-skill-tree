@@ -6,6 +6,8 @@ Text to Skill Tree is the foundation of a gamified AI learning platform: a long-
 
 **Phase 2.5 assessment engine:** planned cognitive coverage, misconception-based distractors, shuffled blind verification, a scored quality rubric, server-calculated concept diagnostics, and targeted practice are implemented. Educational validity and live-provider reliability remain experimental; see the measured results and limits in [HANDOFF.md](HANDOFF.md).
 
+**Phase 2.6 reliability update:** explicit per-option source support checks, unsupported-certainty rejection, shared provider cooldowns and smaller repeated inputs are implemented. Daily token exhaustion blocked live acceptance; see [the diagnosis and measured results](backend/evaluation/PHASE26_RESULTS.md). Phase 3 remains deferred.
+
 Paste educational text or Markdown, choose a tutor, read your lesson, then choose **5–20 questions** and a difficulty and work through a quiz based on that lesson. Questions come from Groq through Instructor; The backend checks the exact question count, evidence from your notes, whether there is one defensible answer, and the explanations. Answer verification happens entirely on the backend.
 
 ## Current implementation
@@ -48,6 +50,10 @@ flowchart TD
 
 The normal path still uses four structured LLM stages: combined analysis/planning, drafting, blind review, and feedback review. The draft references plan IDs; the server attaches concept, difficulty, cognitive and evidence metadata. Each distractor carries a misconception, why a learner might select it, and why it is wrong. Blind review receives the original notes, question and freshly shuffled/relabelled options, never the proposed key, option rationales or expected inference. It checks plausible alternative interpretations, unsupported assumptions, repeated objectives, weak distractors and cross-question clues. Similar-wording and purpose/control paraphrase checks run before inference. Semantic redundancy still depends on the reviewer.
 
+Blind review must now classify all options as entailed, contradicted or underdetermined, with exact source evidence for an entailed answer and explicit missing assumptions. Underdetermined alternatives reject the question even with high rubric scores. A conservative language check requests repair when certainty in a key or feedback exceeds its evidence. Feedback review rechecks the provisional key. These safeguards are tested, but general live accuracy remains unverified.
+
+Planning and blind review retain the full notes. Drafting and feedback use complete evidence paragraphs/neighbours for long notes, preserving explicit qualifications elsewhere and falling back to full notes when necessary. Cached concepts are reused for remediation, and accepted questions remain preserved across repairs. The normal four-call structure is unchanged.
+
 The 0–5 rubric weights correctness 20%, grounding 15%, distractors 20%, cognitive alignment 15%, difficulty alignment 10%, clarity 10% and educational value 10%. Defaults require at least 80/100, correctness 5/5, grounding 5/5 and distractors 4/5. Key disagreement, ambiguity, unsupported claims, cognitive/difficulty mismatch or other explicit critical issues reject a question regardless of its total. These thresholds are engineering heuristics, not validated psychometric scores. The default same-model solver can share errors with the writer; an optional second Groq model is configurable.
 
 One repair round preserves items that passed both review stages and requests only failed plan IDs. Replacements are checked against accepted and prior-practice questions. If a complete set cannot pass within the attempt, HTTP-request and time budgets, the app returns an explicit error; it never publishes a partial quiz disguised as complete. Feedback and diagnostic metadata remain private until grading; the summary is available only after all questions are answered.
@@ -60,6 +66,9 @@ Existing environment files continue to work; do not overwrite a configured `.env
 | --- | --- | --- |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Existing generation model |
 | `GROQ_VERIFIER_MODEL` | blank | Optional Groq model for both review stages |
+| `PROVIDER_VALIDATION_RETRIES` | 1 | Structural retries after the initial Instructor attempt |
+| `PROVIDER_RATE_RETRIES` | 2 | Maximum bounded rate-limit retries per stage |
+| `PROVIDER_MAX_WAIT_SECONDS` | 20 | Cumulative rate/pacing wait ceiling per stage |
 | `ASSESSMENT_MAX_ATTEMPTS` | 2 | Initial draft plus any repair drafts |
 | `ASSESSMENT_REPAIR_ROUNDS` | 1 | Maximum selective repair rounds |
 | `ASSESSMENT_REQUEST_BUDGET` | 24 | Actual HTTP requests, including retries |
@@ -71,6 +80,8 @@ Existing environment files continue to work; do not overwrite a configured `.env
 
 `ASSESSMENT_TARGETS` can override the table with a JSON object, for example `{"easy":[40,50,10,0],"medium":[10,40,40,10],"hard":[0,20,40,40]}`. Every row must contain four nonnegative integer percentages summing to 100. Generation temperature remains 0.2 and review temperature 0. Request timeouts, short rate-limit waits, structural retries, total deadline and request budget all apply together. Logs contain counts, timings and error categories, not source passages, reviewer prose or provider credentials.
 
+The service serializes calls per model within one process and respects shared cooldowns across requests. Long waits return a safe 429 and `Retry-After` without another provider call. Numeric diagnostic logs distinguish daily/minute token and request limits; unknown limits are not guessed. Pacing estimates do not measure billed tokens or synchronize other deployments using the same account.
+
 ## Assessment review and practice API
 
 New generated question objects and batch responses add an opaque `assessment_id`; existing question and grading fields remain. `POST /api/quiz/submit` adds concept, cognitive level, category, selected/correct answer text and an indicated misconception to the existing explanation fields. The backend uses the first valid submission and idempotent same-answer replay, not client scores.
@@ -81,6 +92,8 @@ New generated question objects and batch responses add an opaque `assessment_id`
 Assessments share the existing bounded, locked, in-memory quiz store and TTL. Restarting removes all state; use one worker. Diagnostics describe this assessment only. “Demonstrated understanding” means at least two recorded correct answers in that group with no mistakes, not durable mastery. A mistake means additional practice is needed, and fewer than two correct observations without mistakes means insufficient evidence. No graph progression is implemented.
 
 ## Phase 2.5 benchmark
+
+The [Phase 2.6 report](backend/evaluation/PHASE26_RESULTS.md) adds actual rate diagnostics and a zero-provider-call SDK replay. Live evaluation automatically stops on unresolved quotas and records unattempted cases. `uv run --frozen python -m evaluation.payload_replay --long` measures request characters only; it does not certify token savings or educational quality.
 
 `backend/evaluation/assessment_cases.json` includes eight subject areas plus insufficient, repeated, contradictory and injected-source cases, with development and held-out labels, source facts and answer probes. These fixtures/probes need independent human calibration; an engineering-authored key is not a validated educational instrument.
 

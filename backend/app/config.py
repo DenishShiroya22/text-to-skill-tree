@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     generation_deadline_seconds: float = Field(default=45, gt=0, le=120)
     quiz_deadline_seconds: float = Field(default=90, gt=0, le=120)
     groq_verifier_model: str | None = None
+    provider_validation_retries: int = Field(default=1, ge=0, le=2)
+    provider_rate_retries: int = Field(default=2, ge=0, le=2)
+    provider_max_wait_seconds: float = Field(default=20, ge=0, le=30)
     assessment_max_attempts: int = Field(default=2, ge=1, le=3)
     assessment_repair_rounds: int = Field(default=1, ge=0, le=2)
     assessment_request_budget: int = Field(default=24, ge=4, le=40)

@@ -1,0 +1,51 @@
+{
+  "origin": "phase25-release.json, gradient, question 1",
+  "source": "Gradient descent minimizes a model's prediction error by repeatedly updating its parameters opposite the gradient of the loss. The learning rate controls the size of each update. A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow. More updates do not by themselves correct an excessively large update size. With several local minima, reducing error does not guarantee reaching the global minimum.",
+  "draft": {
+    "question": "Which statement best describes the effect of the learning rate on the convergence of gradient descent?",
+    "options": [
+      {
+        "id": "A",
+        "text": "A very large learning rate guarantees faster convergence because each update moves the parameters further toward the optimum.",
+        "rationale": "Incorrect – a large step can overshoot the optimum and cause divergence.",
+        "misconception": "Assuming a larger learning rate always speeds up training.",
+        "selection_reason": "Learners may think bigger steps mean faster progress."
+      },
+      {
+        "id": "B",
+        "text": "A very small learning rate ensures convergence but may require many iterations to reach a low loss.",
+        "rationale": "Correct – a small step size reduces overshooting but slows progress.",
+        "misconception": null,
+        "selection_reason": "Accurately reflects the trade‑off between step size and speed."
+      },
+      {
+        "id": "C",
+        "text": "The learning rate has no impact on convergence as long as the gradient is computed correctly.",
+        "rationale": "Incorrect – the step size directly determines whether the algorithm converges or diverges.",
+        "misconception": "Thinking the gradient alone determines convergence.",
+        "selection_reason": "Learners may overlook the role of step size."
+      },
+      {
+        "id": "D",
+        "text": "A learning rate that is too high can cause the algorithm to converge to a local minimum more quickly than a lower rate.",
+        "rationale": "Incorrect – a high rate can overshoot and fail to converge, not necessarily reach a local minimum faster.",
+        "misconception": "Believing high rates always help find minima quickly.",
+        "selection_reason": "Learners may confuse speed with reliability."
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": "Gradient descent updates parameters by moving opposite the gradient scaled by the learning rate. If the rate is too large, steps overshoot the optimum and the loss can oscillate or diverge. If the rate is too small, each step is tiny, so many iterations are needed to reduce the loss. Thus, a moderate learning rate balances speed and stability.",
+    "takeaway": "Choosing an appropriate learning rate is essential: too high leads to divergence, too low slows convergence.",
+    "question_type": "conceptual",
+    "concept": "Learning Rate",
+    "learning_objective": "Describe how the learning rate influences the convergence behavior of gradient descent.",
+    "difficulty": "medium",
+    "evidence": [
+      "The learning rate controls the size of each update. A rate that is too high can cause repeated overshooting and failure to converge. A rate that is too low can make progress unnecessarily slow."
+    ],
+    "cognitive_level": "understand",
+    "inference": "The learner will identify that a high learning rate can cause overshooting and non‑convergence, while a low rate slows progress, and explain that the step size must be balanced for efficient convergence.",
+    "plan_id": 1
+  },
+  "failure": "The key asserts ensures convergence; the source only supports slow progress. The may/can distractor is also not refuted."
+}

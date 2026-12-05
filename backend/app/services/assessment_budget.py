@@ -24,7 +24,8 @@ class RequestBudget:
     async def response(self, response):
         if response.is_success:
             await response.aread()
-            usage = response.json().get("usage") or {}
+            body = response.json()
+            usage = (body.get("usage") or {}) if isinstance(body, dict) else {}
             self.input_tokens += usage.get("prompt_tokens") or 0
             self.output_tokens += usage.get("completion_tokens") or 0
 

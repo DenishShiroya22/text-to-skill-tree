@@ -104,7 +104,7 @@ async def test_real_instructor_retries_then_rejects_invalid_output(content):
     with pytest.raises(AppError) as error:
         await run_with_transport(handler)
     assert error.value.status == 502
-    assert len(calls) == 3
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize("status,expected", [(401, 503), (429, 429), (500, 503)])

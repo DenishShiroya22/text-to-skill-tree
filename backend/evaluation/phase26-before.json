@@ -1,0 +1,49 @@
+{
+  "count": 5,
+  "results": [
+    {
+      "id": "gradient",
+      "repeat": 1,
+      "error": "provider_rate_limit",
+      "seconds": 3.714,
+      "usage": {
+        "requests": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "rate_limits": 1
+      },
+      "stages": [
+        {
+          "stage": "analysis",
+          "seconds": 3.713,
+          "error": "provider_rate_limit"
+        }
+      ],
+      "model": "openai/gpt-oss-20b",
+      "verifier_model": "openai/gpt-oss-20b",
+      "validation_failures": [],
+      "http_events": [
+        {
+          "stage": "analysis",
+          "status": 429,
+          "limits": {
+            "limit_requests": 1000.0,
+            "remaining_requests": 912.0,
+            "limit_tokens": 8000.0,
+            "remaining_tokens": 8000.0,
+            "retry_after_seconds": 504.0,
+            "reset_requests_seconds": 7603.2,
+            "reset_tokens_seconds": 0.001,
+            "kind": "tokens_per_day",
+            "limit": 200000.0,
+            "used": 198844.0,
+            "requested": 2321.0
+          }
+        }
+      ]
+    }
+  ],
+  "semantic_judgments": "not independently scored",
+  "started_utc": "2026-12-05T13:14:23.220674+00:00",
+  "source_fingerprint": "22c8b6d40eaa80866b0f472fb6f80218116768731c894ccc9c94044b879b791a"
+}

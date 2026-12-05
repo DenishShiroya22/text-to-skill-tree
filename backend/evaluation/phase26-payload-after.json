@@ -1,0 +1,30 @@
+{
+  "mode": "offline_mock_transport",
+  "provider_calls": 0,
+  "simulated_http_requests": 4,
+  "returned_fixture_items": 5,
+  "source_characters": 78,
+  "total_message_characters": 34700,
+  "stages": [
+    {
+      "stage": "analysis",
+      "message_characters": 8473
+    },
+    {
+      "stage": "draft",
+      "message_characters": 7011
+    },
+    {
+      "stage": "review",
+      "message_characters": 10174
+    },
+    {
+      "stage": "feedback_review",
+      "message_characters": 9042
+    }
+  ],
+  "tokens": "Not measured; characters are not tokens.",
+  "quality": "Scripted approvals are not an educational quality evaluation.",
+  "revision": "working_tree",
+  "source_fingerprint": "39f54a6b9dd782a2ffafe25820b7b2cc6761c5df3a570034b7949f15479479b2"
+}

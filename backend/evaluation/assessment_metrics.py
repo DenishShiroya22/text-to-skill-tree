@@ -20,6 +20,7 @@ def summarize(report):
     )
     sources = {case["id"]: normalize_evidence(case["text"]) for case in cases}
     rows = report["results"]
+    events = [event for row in rows for event in row.get("http_events", [])]
     returned = [row for row in rows if row.get("questions")]
     questions = [question for row in returned for question in row["questions"]]
     structural_valid = 0
@@ -98,6 +99,29 @@ def summarize(report):
             "input_tokens": sum(row["usage"]["input_tokens"] for row in rows),
             "output_tokens": sum(row["usage"]["output_tokens"] for row in rows),
             "repair_run_rate": mean([int(value > 1) for value in draft_stages]),
+            "stage_usage": {
+                stage: {
+                    "http_requests": sum(event["stage"] == stage for event in events),
+                    "input_tokens": sum(
+                        event.get("input_tokens", 0) for event in events if event["stage"] == stage
+                    ),
+                    "output_tokens": sum(
+                        event.get("output_tokens", 0) for event in events if event["stage"] == stage
+                    ),
+                    "rate_limits": sum(
+                        event["stage"] == stage and event["status"] == 429 for event in events
+                    ),
+                }
+                for stage in {event["stage"] for event in events}
+            }
+            if events
+            else None,
+            "rate_limit_kinds": {
+                kind: sum(
+                    event["status"] == 429 and event["limits"]["kind"] == kind for event in events
+                )
+                for kind in {event["limits"]["kind"] for event in events if event["status"] == 429}
+            },
             "stage_seconds": {
                 stage: round(
                     sum(
