@@ -1,0 +1,243 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "baseline_commit": "4a630626fc45bebde8cc10c00ab50b89f35407ed",
+  "count": 5,
+  "difficulty": "medium",
+  "results": [
+    {
+      "id": "math-mean",
+      "baseline": {
+        "questions": [
+          {
+            "question": "What is the arithmetic mean of the set {2,4,9}?",
+            "correct_answer": "5",
+            "distractors": [
+              "4",
+              "6",
+              "7"
+            ]
+          },
+          {
+            "question": "What is the median of the set {2,4,9}?",
+            "correct_answer": "4",
+            "distractors": [
+              "2",
+              "9",
+              "5"
+            ]
+          },
+          {
+            "question": "If 9 is replaced by 24 in the set {2,4,9}, how much does the mean increase?",
+            "correct_answer": "5",
+            "distractors": [
+              "3",
+              "4",
+              "6"
+            ]
+          },
+          {
+            "question": "After replacing 9 with 24, does the median change?",
+            "correct_answer": "No",
+            "distractors": [
+              "Yes",
+              "It becomes 5",
+              "It becomes 24"
+            ]
+          },
+          {
+            "question": "Which statistic is affected by changing an extreme value in a data set?",
+            "correct_answer": "Mean",
+            "distractors": [
+              "Median",
+              "Mode",
+              "Range"
+            ]
+          }
+        ],
+        "seconds": 2.931
+      },
+      "improved": {
+        "questions": [
+          {
+            "question": "Which of the following best describes how the arithmetic mean changes when an extreme value is replaced with a larger number?",
+            "concept": "Arithmetic Mean",
+            "learning_objective": "Explain how the arithmetic mean is computed and how it responds to changes in extreme values.",
+            "question_type": "conceptual",
+            "difficulty": "medium",
+            "evidence": [
+              "The arithmetic mean is the sum of the observations divided by their count.",
+              "Replacing 9 with 24 increases the sum by 15, so the mean rises by 5."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "The mean stays the same because the number of observations is unchanged.",
+                "rationale": "Incorrect; the sum changes, so the mean changes."
+              },
+              {
+                "id": "B",
+                "text": "The mean increases by the difference between the new and old extreme values divided by the count.",
+                "rationale": "Correct; the mean change equals (new-old)/count."
+              },
+              {
+                "id": "C",
+                "text": "The mean decreases because the new value is larger.",
+                "rationale": "Incorrect; a larger value raises the mean."
+              },
+              {
+                "id": "D",
+                "text": "The mean is unaffected by extreme values.",
+                "rationale": "Incorrect; extreme values directly affect the sum."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "The mean is calculated as sum divided by count; replacing an extreme value changes the sum by the difference, so the mean changes by that difference divided by the number of observations.",
+            "takeaway": "The arithmetic mean is sensitive to extreme values because it depends on the total sum."
+          },
+          {
+            "question": "In the data set 2, 4, 9, what is the median and why?",
+            "concept": "Median",
+            "learning_objective": "Describe how the median is determined for odd and even sample sizes and its robustness to extreme values.",
+            "question_type": "recall",
+            "difficulty": "medium",
+            "evidence": [
+              "The median is the middle observation after sorting an odd number of observations."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "2, because it is the smallest number.",
+                "rationale": "Incorrect; the median is the middle value."
+              },
+              {
+                "id": "B",
+                "text": "4, because it is the middle observation when sorted.",
+                "rationale": "Correct; sorted order is 2,4,9, so 4 is middle."
+              },
+              {
+                "id": "C",
+                "text": "9, because it is the largest number.",
+                "rationale": "Incorrect; median is not the largest."
+              },
+              {
+                "id": "D",
+                "text": "The mean of 2 and 9, because the sample size is odd.",
+                "rationale": "Incorrect; mean of extremes is for even counts."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "With an odd number of observations, the median is the middle value after sorting, which is 4.",
+            "takeaway": "For odd-sized data sets, the median is simply the middle observation."
+          },
+          {
+            "question": "After replacing 9 with 24 in the set 2, 4, 9, which statistic changes and which remains the same?",
+            "concept": "Effect of Extreme Values on Mean and Median",
+            "learning_objective": "Illustrate how replacing an extreme observation changes the mean but may leave the median unchanged.",
+            "question_type": "cause_effect",
+            "difficulty": "medium",
+            "evidence": [
+              "Replacing 9 with 24 increases the sum by 15, so the mean rises by 5. The median remains 4 because the middle observation did not change."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "Both mean and median increase.",
+                "rationale": "Incorrect; median stays the same."
+              },
+              {
+                "id": "B",
+                "text": "Mean increases, median stays the same.",
+                "rationale": "Correct; the mean rises while the median is unchanged."
+              },
+              {
+                "id": "C",
+                "text": "Mean stays the same, median increases.",
+                "rationale": "Incorrect; mean changes."
+              },
+              {
+                "id": "D",
+                "text": "Both mean and median stay the same.",
+                "rationale": "Incorrect; mean changes."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "Changing an extreme value alters the sum, affecting the mean, but does not affect the middle observation, so the median stays constant.",
+            "takeaway": "The mean is sensitive to extreme values; the median is robust to them."
+          },
+          {
+            "question": "Which statement best explains why the median is considered robust to extreme values?",
+            "concept": "Median",
+            "learning_objective": "Describe how the median is determined for odd and even sample sizes and its robustness to extreme values.",
+            "question_type": "conceptual",
+            "difficulty": "medium",
+            "evidence": [
+              "The median is the middle observation after sorting an odd number of observations. For an even count, it is the mean of the two middle observations."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "Because it uses all data points in its calculation.",
+                "rationale": "Incorrect; the median uses only the middle values."
+              },
+              {
+                "id": "B",
+                "text": "Because it depends only on the middle observation(s), not on the extremes.",
+                "rationale": "Correct; the median is unaffected by extreme values."
+              },
+              {
+                "id": "C",
+                "text": "Because it is the same as the mean for large data sets.",
+                "rationale": "Incorrect; mean and median differ with extremes."
+              },
+              {
+                "id": "D",
+                "text": "Because it is calculated by averaging the smallest and largest values.",
+                "rationale": "Incorrect; that describes range, not median."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "The median relies only on the middle observation(s), so extreme values do not influence it.",
+            "takeaway": "Median’s robustness comes from its focus on the central data point(s)."
+          },
+          {
+            "question": "If a data set has an even number of observations, how is the median calculated?",
+            "concept": "Median",
+            "learning_objective": "Describe how the median is determined for odd and even sample sizes and its robustness to extreme values.",
+            "question_type": "process",
+            "difficulty": "medium",
+            "evidence": [
+              "For an even count, it is the mean of the two middle observations."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "It is the smallest observation.",
+                "rationale": "Incorrect; median is not the smallest."
+              },
+              {
+                "id": "B",
+                "text": "It is the largest observation.",
+                "rationale": "Incorrect; median is not the largest."
+              },
+              {
+                "id": "C",
+                "text": "It is the mean of the two middle observations.",
+                "rationale": "Correct; definition for even counts."
+              },
+              {
+                "id": "D",
+                "text": "It is the average of all observations.",
+                "rationale": "Incorrect; that is the mean."
+              }
+            ],
+            "correct_option_id": "C",
+            "explanation": "With an even number of observations, the median is the average of the two middle values.",
+            "takeaway": "Even-sized data sets use the middle pair’s average to find the median."
+          }
+        ],
+        "seconds": 8.556
+      }
+    }
+  ],
+  "pipeline_note": "Preliminary trial before blind solving and independent feedback review."
+}

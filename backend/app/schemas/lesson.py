@@ -5,12 +5,23 @@ from uuid import UUID
 from pydantic import Field, StringConstraints, ValidationInfo, model_validator
 
 from app.personas import PersonaId
-from app.schemas.quiz import EducationalText, StrictModel
+from app.schemas.quiz import (
+    MAX_QUESTION_COUNT,
+    MIN_QUESTION_COUNT,
+    Difficulty,
+    EducationalText,
+    StrictModel,
+)
 
 
 class GenerateLessonRequest(StrictModel):
     text: EducationalText
     persona: PersonaId = "gen_z_tutor"
+
+
+class GenerateLessonQuizRequest(StrictModel):
+    question_count: int = Field(default=5, ge=MIN_QUESTION_COUNT, le=MAX_QUESTION_COUNT)
+    difficulty: Difficulty = "medium"
 
 
 class LessonContent(StrictModel):

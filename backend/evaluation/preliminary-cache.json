@@ -1,0 +1,242 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "baseline_commit": "4a630626fc45bebde8cc10c00ab50b89f35407ed",
+  "count": 5,
+  "difficulty": "medium",
+  "results": [
+    {
+      "id": "cs-cache",
+      "baseline": {
+        "questions": [
+          {
+            "question": "What is the purpose of a cache in computer memory systems?",
+            "correct_answer": "To keep copies of recently used data to reduce accesses to slower memory",
+            "distractors": [
+              "To store all program data permanently",
+              "To increase the size of main memory",
+              "To encrypt data during transmission"
+            ]
+          },
+          {
+            "question": "Which type of locality refers to data that has been used recently being likely to be used again soon?",
+            "correct_answer": "Temporal locality",
+            "distractors": [
+              "Spatial locality",
+              "Logical locality",
+              "Physical locality"
+            ]
+          },
+          {
+            "question": "Which type of locality refers to nearby memory addresses being likely to be accessed soon?",
+            "correct_answer": "Spatial locality",
+            "distractors": [
+              "Temporal locality",
+              "Sequential locality",
+              "Random locality"
+            ]
+          },
+          {
+            "question": "What does a cache line contain?",
+            "correct_answer": "A block of neighboring addresses",
+            "distractors": [
+              "A single memory address",
+              "The entire memory contents",
+              "Only the most recently accessed address"
+            ]
+          },
+          {
+            "question": "When reading consecutive array elements, what is the effect on cache usage?",
+            "correct_answer": "It can reuse a fetched cache line",
+            "distractors": [
+              "It always causes a cache miss",
+              "It forces the cache to evict all lines",
+              "It bypasses the cache entirely"
+            ]
+          }
+        ],
+        "seconds": 4.408
+      },
+      "improved": {
+        "questions": [
+          {
+            "question": "Which of the following best describes how a cache line improves spatial locality?",
+            "concept": "Cache Line",
+            "learning_objective": "Define what a cache line is and its role in caching.",
+            "question_type": "conceptual",
+            "difficulty": "medium",
+            "evidence": [
+              "A cache line stores a block of neighboring addresses."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "It stores a single memory address to reduce lookup time.",
+                "rationale": "Incorrect; a cache line holds multiple addresses."
+              },
+              {
+                "id": "B",
+                "text": "It stores a block of neighboring addresses, allowing multiple nearby accesses to hit the same line.",
+                "rationale": "Correct; matches the definition."
+              },
+              {
+                "id": "C",
+                "text": "It duplicates the entire cache contents to avoid misses.",
+                "rationale": "Incorrect; duplication is not the purpose of a cache line."
+              },
+              {
+                "id": "D",
+                "text": "It only stores recently accessed data regardless of address proximity.",
+                "rationale": "Incorrect; a cache line is about contiguous addresses."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "A cache line is a contiguous block of memory addresses; fetching one line brings several neighboring addresses into the cache, which is the essence of spatial locality.",
+            "takeaway": "Cache lines bundle nearby addresses to exploit spatial locality."
+          },
+          {
+            "question": "If a program reads every 10th element of a large array, what is the most likely effect on cache performance?",
+            "concept": "Access Patterns",
+            "learning_objective": "Illustrate how different access patterns influence cache performance.",
+            "question_type": "cause_effect",
+            "difficulty": "medium",
+            "evidence": [
+              "Reading one element from each distant line may instead fetch a line for each access."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "It will likely cause many cache misses because each access is to a different line.",
+                "rationale": "Correct; distant accesses reduce reuse of a line."
+              },
+              {
+                "id": "B",
+                "text": "It will improve cache hits because the pattern is regular.",
+                "rationale": "Incorrect; regularity alone doesn't guarantee hits if distance exceeds line size."
+              },
+              {
+                "id": "C",
+                "text": "It will have no effect on cache performance.",
+                "rationale": "Incorrect; access pattern directly influences hits/misses."
+              },
+              {
+                "id": "D",
+                "text": "It will cause the cache to evict all lines immediately.",
+                "rationale": "Incorrect; eviction depends on cache size and policy."
+              }
+            ],
+            "correct_option_id": "A",
+            "explanation": "Accessing elements far apart means each fetch brings a new line, so the cache rarely reuses a line, leading to many misses.",
+            "takeaway": "Large strides across memory reduce cache line reuse and increase misses."
+          },
+          {
+            "question": "Which statement best explains why temporal locality increases the probability of a cache hit?",
+            "concept": "Temporal Locality",
+            "learning_objective": "Describe why recently accessed data is likely to be accessed again soon.",
+            "question_type": "conceptual",
+            "difficulty": "medium",
+            "evidence": [
+              "Temporal locality means recently used data is likely to be used again soon."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "Because the cache automatically duplicates recently accessed data.",
+                "rationale": "Incorrect; duplication is not automatic."
+              },
+              {
+                "id": "B",
+                "text": "Because recently accessed data remains in the cache until it is evicted, making it available for future accesses.",
+                "rationale": "Correct; explains the mechanism."
+              },
+              {
+                "id": "C",
+                "text": "Because the cache clears all data after each access.",
+                "rationale": "Incorrect; caches retain data."
+              },
+              {
+                "id": "D",
+                "text": "Because the cache only stores data that has never been accessed before.",
+                "rationale": "Incorrect; caches store recently accessed data."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "Temporal locality relies on the fact that data recently brought into the cache is still there for subsequent accesses, raising hit chances.",
+            "takeaway": "Recent accesses stay cached, boosting future hit probability."
+          },
+          {
+            "question": "A cache hit occurs when:",
+            "concept": "Cache Hit/Miss",
+            "learning_objective": "Explain how the presence of data in the cache determines a hit or miss.",
+            "question_type": "recall",
+            "difficulty": "medium",
+            "evidence": [
+              "Whether a particular access hits also depends on what the cache already holds."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "The data is present in the cache and has not been evicted.",
+                "rationale": "Correct; a hit means the data is in the cache."
+              },
+              {
+                "id": "B",
+                "text": "The data is not present in the cache but is in main memory.",
+                "rationale": "Incorrect; that is a miss."
+              },
+              {
+                "id": "C",
+                "text": "The data is present in the cache but has been marked as dirty.",
+                "rationale": "Incorrect; dirty status doesn't affect hit determination."
+              },
+              {
+                "id": "D",
+                "text": "The data is present in the cache but the processor is idle.",
+                "rationale": "Incorrect; processor state is irrelevant."
+              }
+            ],
+            "correct_option_id": "A",
+            "explanation": "A hit means the requested data is already stored in the cache and can be served immediately.",
+            "takeaway": "Cache hits happen when data is already cached."
+          },
+          {
+            "question": "Which of the following best illustrates spatial locality in practice?",
+            "concept": "Spatial Locality",
+            "learning_objective": "Explain why nearby memory addresses are likely to be accessed soon after a given address.",
+            "question_type": "comparison",
+            "difficulty": "medium",
+            "evidence": [
+              "Spatial locality means nearby addresses are likely to be accessed soon."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "Accessing every 100th element of an array.",
+                "rationale": "Incorrect; accesses are far apart, reducing spatial locality."
+              },
+              {
+                "id": "B",
+                "text": "Iterating through an array sequentially, element by element.",
+                "rationale": "Correct; sequential access hits nearby addresses."
+              },
+              {
+                "id": "C",
+                "text": "Randomly accessing elements in a hash table.",
+                "rationale": "Incorrect; randomness breaks spatial locality."
+              },
+              {
+                "id": "D",
+                "text": "Accessing the first element of an array repeatedly.",
+                "rationale": "Incorrect; only one address is used, not nearby ones."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "Sequential iteration accesses adjacent addresses, which is the hallmark of spatial locality.",
+            "takeaway": "Sequential access patterns exploit spatial locality by hitting nearby addresses."
+          }
+        ],
+        "seconds": 5.882
+      }
+    }
+  ],
+  "pipeline_note": "Preliminary trial before blind solving and independent feedback review."
+}

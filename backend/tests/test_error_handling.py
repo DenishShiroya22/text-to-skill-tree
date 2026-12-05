@@ -57,7 +57,9 @@ def validation_error():
 async def test_provider_failures_are_safe(client, app, error, status, code):
     app.state.llm_service = LLMService(Settings(_env_file=None, groq_api_key="test-only"))
     with patch("app.services.llm_service.instructor.from_groq") as instructor_client:
-        instructor_client.return_value.chat.completions.create = AsyncMock(side_effect=error)
+        instructor_client.return_value.chat.completions.create_with_completion = AsyncMock(
+            side_effect=error
+        )
         response = await client.post("/api/quiz/generate", json={"text": SOURCE})
     assert response.status_code == status
     assert response.json()["error"]["code"] == code

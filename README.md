@@ -1,20 +1,20 @@
 # Text to Skill Tree
 
-Transform what you read into what you know.
+Learn from your notes.
 
 Text to Skill Tree is the foundation of a gamified AI learning platform: a long-term vision for turning educational text into connected concepts, personalized teaching, and demonstrable understanding. It implements **Phase 1: Core Validation Loop** and **Phase 2: Persona Injector**.
 
-Paste educational text or Markdown, choose **5–20 questions**, and work through your quiz with immediate feedback. Questions come from Groq through Instructor; Pydantic validates their structure and the exact requested count before they can reach the browser. Answer verification happens entirely on the backend.
+Paste educational text or Markdown, choose a tutor, read your lesson, then choose **5–20 questions** and a difficulty and work through a quiz based on that lesson. Questions come from Groq through Instructor; The backend checks the exact question count, evidence from your notes, whether there is one defensible answer, and the explanations. Answer verification happens entirely on the backend.
 
 ## Current implementation
 
-Two modes share the same validated provider integration and server-side grading. **Quiz practice** retains the existing 5–20-question workflow. **Learn with a tutor** adds persona-led teaching followed by a single-question lesson check.
+The website has one learning flow: source → tutor lesson → quiz → score. The separate practice mode has been removed. Lesson quizzes reuse the existing batch validation, shuffled options, navigation, and server-side grading.
 
 - **The Gen Z Tutor** (`gen_z_tutor`): short conversational explanations, encouraging language, relatable analogies and modern examples.
 - **The Socratic Professor** (`socratic_professor`): guiding questions, step-by-step reasoning and explicit factual explanations.
-- Click **Start Learning** to generate a title, explanation, 3–5 key takeaways, and practical example. Then use **Take Quiz** for one question based on that stored lesson.
+- Click **Start Learning** to generate a title, explanation, 3–5 key takeaways, and practical example. Below the lesson, choose the number of questions (5–20, default 5), then use **Take Quiz**.
 - Return to the lesson after an incorrect answer, generate another check, regenerate the lesson, or try another persona. Returning to an existing lesson quiz reuses its result without another API request.
-- Source/persona changes and regeneration clear dependent state. Request epochs prevent older lesson, quiz, or grading responses from overwriting newer choices.
+- Changing the question count or difficulty clears only the cached quiz, preserving the lesson. Source/persona changes and regeneration clear dependent state. Request epochs prevent older lesson, quiz, or grading responses from overwriting newer choices.
 - Model output is rendered as plain React text, including literal formatting characters; no unsanitized HTML is injected.
 
 - Responsive dark React interface with a source editor, character count, sample educational text, loading indicators, and accessible radio controls.
@@ -22,7 +22,7 @@ Two modes share the same validated provider integration and server-side grading.
 - Exactly the requested number of distinct questions, each with one correct answer and three distinct distractors.
 - Shuffled choices with random UUIDs; the generation response does not identify the correct choice.
 - Server-side grading, per-question feedback, previous/next navigation, answered/correct counters, and a final score.
-- Another quiz retains the educational source and selected count. Edit the source to change the count or content.
+- Another quiz retains the educational source and selected count. Return to the lesson to change the count; edit the source to change content.
 - Zustand manages source text, quiz, selection, result, status, and errors. Duplicate generation and submission are blocked.
 - Expiring, bounded in-memory quiz storage with a lock protecting grading and creation.
 - Safe structured errors, explicit CORS, environment configuration, deterministic tests, and a CI workflow.
@@ -56,10 +56,9 @@ sequenceDiagram
     UI->>API: POST /api/quiz/generate {text, question_count}
     API->>API: Pydantic request validation
     API->>AI: Source, requested count, exact-length batch schema
-    AI->>Groq: Structured generation request
-    Groq-->>AI: Model response
-    AI->>AI: Pydantic validation; bounded retries
-    AI-->>API: Validated question batch containing QuizSchema items
+    AI->>Groq: Extract concepts, draft questions, solve independently, review feedback
+    Groq-->>AI: Pydantic results for each stage
+    AI-->>API: Reviewed draft batch with private explanations
     API->>Store: Atomically store every question's IDs and timestamps
     API-->>UI: questions array with UUIDs and shuffled public options
     Learner->>UI: Choose and submit one answer
@@ -72,7 +71,7 @@ sequenceDiagram
 
 The API layers separate routes, schemas, the provider service, quiz construction, and temporary storage. Source text is sent to Groq for inference; it is not stored in the quiz store. Treat pasted text as untrusted data in the system prompt. Structural validation does not prove educational accuracy; verify generated questions against the source.
 
-The Phase 2 path adds temporary lesson context while retaining the practice API above:
+The website uses the lesson flow below. The direct-source practice endpoint above remains available for API compatibility, but has no separate section in the website:
 
 ```mermaid
 sequenceDiagram
@@ -91,12 +90,12 @@ sequenceDiagram
     API-->>UI: LessonResponse + lesson_id
     UI-->>Learner: Explanation, takeaways, example
     Learner->>UI: Take Quiz
-    UI->>API: POST /api/lessons/{lesson_id}/quiz
+    UI->>API: POST /api/lessons/{lesson_id}/quiz {question_count}
     API->>Lessons: Retrieve nonexpired lesson and persona
-    API->>AI: Stored lesson + persona; QuizSchema response model
-    AI-->>API: One validated question
-    API->>Quizzes: Store correct option ID
-    API-->>UI: Public question + four shuffled options
+    API->>AI: Original notes as evidence, with lesson and persona as context
+    AI-->>API: Independently reviewed question batch
+    API->>Quizzes: Atomically store correct option IDs
+    API-->>UI: Public questions + four shuffled options each
     Learner->>UI: Select and submit an answer
     UI->>API: POST /api/quiz/submit
     API->>Quizzes: Verify answer without inference
@@ -131,6 +130,7 @@ LESSON_TTL_SECONDS=1800
 LESSON_STORE_CAPACITY=200
 PROVIDER_TIMEOUT_SECONDS=20
 GENERATION_DEADLINE_SECONDS=45
+QUIZ_DEADLINE_SECONDS=90
 ```
 
 Then start one worker:
@@ -164,7 +164,9 @@ The backend defaults documented here use port 8001 to avoid conflicting with oth
 
 The selected default, `openai/gpt-oss-20b`, is listed in [Groq's supported models](https://console.groq.com/docs/models). Access can depend on your account and model permissions. Set `GROQ_MODEL` to an available JSON-capable Groq text model if your account requires a different model.
 
-The service uses `instructor.from_groq(AsyncGroq(...), mode=instructor.Mode.JSON)` and passes a Pydantic batch model containing `QuizSchema` items as `response_model`. Its array has both minimum and maximum length set to the requested count. Normalized duplicate question wording is rejected. One provider completion generates the full batch; the output-token budget scales with the count. See [Instructor's Groq integration](https://python.useinstructor.com/integrations/groq/). SDK retries are disabled, and Instructor is allowed two retries (at most three attempts). Each provider request has a 20-second timeout; the entire generation has a 45-second deadline by default. The frontend aborts after 60 seconds. If increasing the backend deadline, increase the frontend timeout accordingly.
+Every model call uses Instructor JSON mode and a Pydantic schema. Quiz generation analyzes the full original notes and validates its evidence quotes against them. The drafter selects numbered concepts and evidence, so the server can attach the exact objective and quotes without asking the model to retype them. A separate blind solver checks the questions and options, followed by an audit of the feedback. Code checks the count, evidence references, duplicate wording, option IDs, and review coverage. One repair pass replaces only rejected questions. The server stores the batch only after all items pass. See [the live comparison and evaluation procedure](backend/evaluation/README.md).
+
+Each Groq request has a 20-second timeout and each stage is bounded by `GENERATION_DEADLINE_SECONDS` (45 seconds by default). The complete quiz is limited by `QUIZ_DEADLINE_SECONDS` (90 seconds by default); quiz requests in the browser allow up to 125 seconds. The SDK's automatic retries are disabled; Instructor allows up to two validation retries. A quiz stage can retry up to twice after a short Groq `Retry-After` (each wait is capped at 30 seconds, and both deadlines still apply). Stage logs contain elapsed time and successful completion token counts, without notes or answer text.
 
 Without a key, `/api/health` still works and quiz generation returns a clear 503 configuration error. Provider failures never produce a fabricated quiz.
 
@@ -174,7 +176,7 @@ After starting both apps, select **Learn with a tutor**, choose a style, enter e
 
 The authoritative persona registry is `backend/app/personas.py`. Each immutable entry has an ID, display name, description, system instructions and tone rules. API validation accepts only the two predefined IDs; arbitrary client-supplied system prompts are rejected. Frontend display metadata and matching TypeScript IDs are in `frontend/src/types/lesson.ts`. Update both sides and tests when deliberately adding an approved persona.
 
-All lesson inference also uses `instructor.from_groq` with `LessonSchema` directly as its response model. This internal schema assesses source sufficiency; unusable source returns 422 rather than storing an invented lesson. Lesson quizzes pass `QuizSchema` directly and use only the generated lesson's title, explanation, takeaways and example as their factual source, with the stored persona controlling framing. Timeouts and bounded retries are shared with Phase 1.
+All lesson inference also uses `instructor.from_groq` with `LessonSchema` directly as its response model. This internal schema assesses source sufficiency; unusable source returns 422 rather than storing an invented lesson. Lesson quizzes use the original submitted notes as their factual source. The generated lesson and persona guide topic coverage and phrasing, and cannot override the original notes.
 
 The application supplies the selected persona as Instructor validation context. Gen Z explanations must directly address the learner with you/your; Socratic explanations must include a guiding question followed by a substantive explanation. These are basic structural style checks, not a complete measure of teaching quality. Failed checks participate in Instructor's bounded retries.
 
@@ -196,9 +198,15 @@ The response contains `lesson_id` (UUID), `persona`, `title`, `explanation`, `ke
 
 ### `POST /api/lessons/{lesson_id}/quiz`
 
-No request body is required. The backend retrieves the stored lesson and persona, verifies expiry, generates one lesson-grounded question through Instructor/Pydantic, checks expiry again, and returns a single public question object with `quiz_id`, `question`, and four `options` containing opaque `id` and `text` values. There is no answer key in the response.
+Send a JSON object with `question_count` (5–20, default 5) and optional `difficulty` (`easy`, `medium` or `hard`; default `medium`):
 
-Use the existing `/api/quiz/submit` endpoint to grade it. Each invocation of the lesson-quiz endpoint creates a new question; returning to a cached quiz in the frontend avoids another request. This separate endpoint leaves the practice API contract unchanged.
+```json
+{ "question_count": 10, "difficulty": "medium" }
+```
+
+The backend retrieves the stored lesson and persona, verifies expiry, generates exactly the selected count through Instructor/Pydantic, checks expiry again, and atomically stores the batch. The response is `{ "questions": [...] }`; each question has `quiz_id`, `question`, `difficulty`, and four `options` containing opaque `id` and `text` values. There is no answer key in the response.
+
+Use the existing `/api/quiz/submit` endpoint to grade it. Each invocation of the lesson-quiz endpoint creates a new question batch; returning to a cached quiz in the frontend avoids another request. This separate endpoint leaves the practice API contract unchanged.
 
 ### `GET /api/health`
 
@@ -210,7 +218,7 @@ Returns `200 {"status":"ok"}` without contacting Groq. This reports application 
 {"text":"Paste educational source material here, with enough detail for your selected number of questions.","question_count":10}
 ```
 
-Surrounding whitespace is stripped. The source must contain 20–12,000 Unicode code points. `question_count` must be a JSON integer from 5 to 20; it defaults to 5 when omitted. Strings, booleans, fractions, and counts outside the range are rejected before calling Groq. Non-string text, missing text, and extra fields are also rejected.
+Surrounding whitespace is stripped. The source must contain 20–12,000 Unicode code points. `question_count` must be a JSON integer from 5 to 20; it defaults to 5 when omitted. Strings, booleans, fractions, and counts outside the range are rejected before calling Groq. Non-string text, missing text, and extra fields are also rejected. Optional `difficulty` accepts `easy`, `medium` (default), or `hard`.
 
 The response is an object with a `questions` array containing exactly `question_count` entries. **Each question entry** has this shape (illustrative values, not a live inference result):
 
@@ -227,7 +235,11 @@ The response is an object with a `questions` array containing exactly `question_
 }
 ```
 
-Each question has its own `quiz_id`, and exactly four options shuffled on the server using system randomness. All IDs are random UUIDs unrelated to correctness or answer positions. No correct-answer field is returned for any question. Each `QuizSchema` item requires a nonempty question and correct answer, plus exactly three nonempty distractors, with case-folded and whitespace-normalized distinct answers. Each generated field is bounded to 1,000 characters. The full batch is stored atomically: insufficient capacity produces 503 without retaining a partial quiz.
+Each question has an opaque `quiz_id`, a `difficulty`, and four shuffled public options. Answer IDs, evidence, rationales, and explanations are not exposed before grading. The full batch is stored atomically: insufficient capacity produces 503 without retaining a partial quiz.
+
+### `POST /api/quiz/generate/single`
+
+Send `{"text": "...", "difficulty": "medium"}` to get exactly one public question object with four options, using the original Phase 1 question shape plus the additive difficulty field. The existing `/api/quiz/generate` route retains its five-question default and batch wrapper. Both routes use the same review pipeline.
 
 ### `POST /api/quiz/submit`
 
@@ -246,7 +258,7 @@ Each question has its own `quiz_id`, and exactly four options shuffled on the se
 }
 ```
 
-Submit one question at a time using that question's `quiz_id`. Grading verifies UUID syntax, question existence, expiry, option membership, and correctness without calling the LLM. The **first valid answer to each question is final**. Repeating that same answer returns the same result until expiry, making network retries safe. Submitting a different answer after grading returns 409. An invalid option never consumes the attempt or reveals the answer. Grading one question does not reveal answers to the others. The frontend retains each question's selection/result and calculates a final score from the backend grading results.
+Submit one question at a time using that question's `quiz_id`. Grading verifies UUID syntax, question existence, expiry, option membership, and correctness without calling the LLM. The **first valid answer to each question is final**. Repeating that same answer returns the same result until expiry, making network retries safe. Submitting a different answer after grading returns 409. An invalid option never consumes the attempt or reveals the answer. Grading one question does not reveal answers to the others. The existing grading fields are preserved. New quizzes also return an `explanation`; incorrect answers include `selected_option_rationale` and `takeaway`. The frontend retains each question's selection/result and calculates a final score from the backend grading results.
 
 ### Error contract
 
@@ -282,7 +294,7 @@ uv run --frozen ruff format --check app tests
 
 Backend coverage includes question counts at 5 and 20, exact batch lengths, invalid count types and bounds, normalized duplicate questions/answers, atomic batch storage, Markdown, shuffled UUID options, answer-key security, grading, idempotency, concurrency, expiry/capacity, provider failures, total deadlines, missing configuration, and CORS. Transport tests use the real SDK and Instructor parser with `httpx.MockTransport` to verify JSON mode and bounded validation retries.
 
-Phase 2 adds both personas, trusted prompt selection, strict lesson constraints, insufficient-source rejection, lesson context/expiry/capacity, single lesson quizzes, and end-to-end SDK/Instructor lesson-to-grading tests. Frontend tests add persona selection, lesson rendering/loading, source/persona switching, stale responses at all request stages, safe text rendering, cached transitions, regeneration and error recovery. Existing Phase 1 tests remain in place. CI discovers the new tests automatically and requires no Groq secrets. See `HANDOFF.md` for actual results and limited live checks.
+Phase 2 adds both personas, trusted prompt selection, strict lesson constraints, insufficient-source rejection, lesson context/expiry/capacity, lesson quiz batches, and end-to-end SDK/Instructor lesson-to-grading tests. Frontend tests add persona selection, lesson rendering/loading, source/persona switching, stale responses at all request stages, safe text rendering, cached transitions, regeneration and error recovery. Quiz UI tests cover the integrated lesson-to-quiz flow; direct practice API tests remain in place. CI discovers the new tests automatically and requires no Groq secrets. See `HANDOFF.md` for actual results and limited live checks.
 
 ```powershell
 cd E:\game\frontend
@@ -341,10 +353,10 @@ README.md
 - Quiz storage is process-local and bounded to 1,000 question records by default; each generated quiz consumes 5–20 records. Records contain UTC creation/expiry timestamps and expire after 30 minutes. Restarting loses every quiz. A lock protects mutations within one process, not across workers.
 - Expired records are removed on the next creation, so their IDs return 404 after cleanup and 410 while still retained. A full store returns 503; capacity is not an inference quota and does not prevent upstream calls.
 - Lessons are also process-local: the default limit is 200 lessons with a 30-minute TTL. Records retain original source text, selected persona, generated content, and UTC creation/expiry timestamps. A lock protects access; restarting clears both lesson and quiz stores. Source text therefore remains in server memory until expiry cleanup or process exit.
-- Persona-led lessons use single-question checks; separate practice quizzes retain the 5–20 range. Neither mode implements a three-question mastery/unlocking system.
+- Persona-led lessons use 5–20-question quizzes. There is no separate practice section in the website and no mastery/unlocking system.
 - There are no prerequisite graphs, visual or historical skill trees, persistent progress, PDF/file/URL ingestion, mastery assessment, XP, or accounts.
 - Input and structured output constraints reduce invalid responses but cannot guarantee that a generated question is factually correct or pedagogically useful.
-- Longer quizzes need source material with enough distinct ideas. Sparse text may lead to repetitive questions or a validation error after bounded retries; the application never fills missing questions with fake content.
+- Longer quizzes need source material with enough distinct ideas. Sparse text can lead to a clean validation error after bounded retries. The reviewer can miss errors, especially subtle assumptions and answer ambiguity. A passing quiz is not a guarantee of accuracy.
 - Live Groq generation and grading were verified with `openai/gpt-oss-20b`. Availability depends on the configured account; an unavailable model returns configuration guidance. Automated provider output remains simulated and explicitly confined to tests.
 - This private project has an all-rights-reserved notice; no open-source license has been selected.
 

@@ -40,7 +40,7 @@ def clock():
 def app(sample_quiz, clock):
     app = create_app(Settings(_env_file=None, groq_api_key=""))
     app.state.llm_service.generate = AsyncMock(
-        side_effect=lambda text, question_count: QuizBatchSchema(
+        side_effect=lambda text, question_count, difficulty: QuizBatchSchema(
             questions=[
                 sample_quiz.model_copy(
                     update={"question": f"Question {index + 1}: {sample_quiz.question}"}

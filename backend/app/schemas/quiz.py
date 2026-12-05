@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, create_model, model_validator
@@ -8,6 +8,7 @@ MIN_TEXT_LENGTH = 20
 MAX_TEXT_LENGTH = 12000
 MIN_QUESTION_COUNT = 5
 MAX_QUESTION_COUNT = 20
+Difficulty = Literal["easy", "medium", "hard"]
 NonemptyText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
 ]
@@ -23,9 +24,13 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
-class GenerateQuizRequest(StrictModel):
-    question_count: int = Field(default=5, ge=MIN_QUESTION_COUNT, le=MAX_QUESTION_COUNT)
+class GenerateSingleQuizRequest(StrictModel):
     text: EducationalText
+    difficulty: Difficulty = "medium"
+
+
+class GenerateQuizRequest(GenerateSingleQuizRequest):
+    question_count: int = Field(default=5, ge=MIN_QUESTION_COUNT, le=MAX_QUESTION_COUNT)
 
 
 class QuizSchema(StrictModel):
@@ -77,6 +82,7 @@ class QuizResponse(BaseModel):
     quiz_id: UUID
     question: str
     options: list[QuizOption] = Field(min_length=4, max_length=4)
+    difficulty: Difficulty | None = None
 
 
 class QuizSetResponse(BaseModel):
@@ -95,3 +101,6 @@ class SubmitAnswerResponse(BaseModel):
     is_correct: bool
     correct_option_id: UUID
     message: str
+    explanation: str | None = None
+    selected_option_rationale: str | None = None
+    takeaway: str | None = None

@@ -1,0 +1,197 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "baseline_commit": "4a630626fc45bebde8cc10c00ab50b89f35407ed",
+  "count": 5,
+  "difficulty": "easy",
+  "results": [
+    {
+      "id": "tech-backups",
+      "improved": {
+        "questions": [
+          {
+            "question": "Which type of backup copies all selected data each time it is performed?",
+            "question_type": "recall",
+            "options": [
+              {
+                "id": "A",
+                "text": "Full backup",
+                "rationale": "It copies all selected data."
+              },
+              {
+                "id": "B",
+                "text": "Incremental backup",
+                "rationale": "It copies only changes since the last backup."
+              },
+              {
+                "id": "C",
+                "text": "Differential backup",
+                "rationale": "It copies changes since the last full backup."
+              },
+              {
+                "id": "D",
+                "text": "Mirror backup",
+                "rationale": "Not mentioned in the notes."
+              }
+            ],
+            "correct_option_id": "A",
+            "explanation": "A full backup contains a complete copy of the selected data, as stated in the notes.",
+            "takeaway": "Full backups provide a complete snapshot each time.",
+            "concept": "Full Backup",
+            "learning_objective": "Explain what a full backup contains and its role in a backup strategy.",
+            "difficulty": "easy",
+            "evidence": [
+              "A full backup copies all selected data."
+            ]
+          },
+          {
+            "question": "What does an incremental backup record?",
+            "question_type": "recall",
+            "options": [
+              {
+                "id": "A",
+                "text": "All data since the last full backup",
+                "rationale": "That is a differential backup."
+              },
+              {
+                "id": "B",
+                "text": "All data since the last backup of any type",
+                "rationale": "Correct: incremental copies changes since the most recent backup."
+              },
+              {
+                "id": "C",
+                "text": "Only the first backup after a full backup",
+                "rationale": "Incorrect; it records all changes since the last backup."
+              },
+              {
+                "id": "D",
+                "text": "All data in the system",
+                "rationale": "Exceeds the scope of incremental backups."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "Incremental backups capture changes since the most recent backup of any kind.",
+            "takeaway": "Incremental backups are incremental in nature.",
+            "concept": "Incremental Backup",
+            "learning_objective": "Describe how incremental backups capture only changes since the last backup of any type.",
+            "difficulty": "easy",
+            "evidence": [
+              "An incremental backup copies changes since the most recent backup of any kind."
+            ]
+          },
+          {
+            "question": "Which backup type depends only on the most recent full backup?",
+            "question_type": "recall",
+            "options": [
+              {
+                "id": "A",
+                "text": "Full backup",
+                "rationale": "It is the base, not dependent on another backup."
+              },
+              {
+                "id": "B",
+                "text": "Incremental backup",
+                "rationale": "Depends on the most recent backup of any type."
+              },
+              {
+                "id": "C",
+                "text": "Differential backup",
+                "rationale": "Depends only on the most recent full backup."
+              },
+              {
+                "id": "D",
+                "text": "Snapshot backup",
+                "rationale": "Not covered in the notes."
+              }
+            ],
+            "correct_option_id": "C",
+            "explanation": "Differential backups record changes since the last full backup.",
+            "takeaway": "Differential backups are tied to the last full backup.",
+            "concept": "Differential Backup",
+            "learning_objective": "Clarify that differential backups record changes since the last full backup.",
+            "difficulty": "easy",
+            "evidence": [
+              "A differential backup copies changes since the most recent full backup."
+            ]
+          },
+          {
+            "question": "To restore the latest incremental state, which sequence of backups must be applied?",
+            "question_type": "process",
+            "options": [
+              {
+                "id": "A",
+                "text": "Last full backup, then the latest differential backup",
+                "rationale": "Incorrect; differential is not used for incremental restore."
+              },
+              {
+                "id": "B",
+                "text": "Last full backup, then all incremental backups in order",
+                "rationale": "Correct: the chain requires all incremental backups after the last full."
+              },
+              {
+                "id": "C",
+                "text": "All full backups in order",
+                "rationale": "Full backups alone are sufficient, but not the incremental chain."
+              },
+              {
+                "id": "D",
+                "text": "Only the latest incremental backup",
+                "rationale": "Missing the necessary full backup."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "Incremental restores need the last full backup plus every later incremental backup in order.",
+            "takeaway": "Preserve the entire incremental chain for a successful restore.",
+            "concept": "Restore Chain for Incremental Backups",
+            "learning_objective": "Show the sequence required to restore data from incremental backups.",
+            "difficulty": "easy",
+            "evidence": [
+              "To restore the latest incremental state, use the last full backup and every later incremental backup in order."
+            ]
+          },
+          {
+            "question": "What happens if an intermediate incremental backup is lost?",
+            "question_type": "cause_effect",
+            "options": [
+              {
+                "id": "A",
+                "text": "The restore chain remains intact because a differential backup can replace it",
+                "rationale": "Incorrect; differential backups cannot replace missing incremental backups."
+              },
+              {
+                "id": "B",
+                "text": "The restore chain is broken, but a later differential backup can still be used",
+                "rationale": "Incorrect; a differential backup is not needed for a later differential restore."
+              },
+              {
+                "id": "C",
+                "text": "The restore chain is broken, and no later differential backup can fix it",
+                "rationale": "Correct: losing an incremental backup breaks the chain."
+              },
+              {
+                "id": "D",
+                "text": "The system automatically recreates the missing incremental backup",
+                "rationale": "Not supported by the notes."
+              }
+            ],
+            "correct_option_id": "C",
+            "explanation": "An intermediate incremental backup is critical; its loss breaks the restore chain.",
+            "takeaway": "Always keep every incremental backup to maintain a valid restore path.",
+            "concept": "Impact of Losing an Incremental Backup",
+            "learning_objective": "Illustrate why an intermediate incremental backup is critical for a restore chain.",
+            "difficulty": "easy",
+            "evidence": [
+              "Losing an intermediate incremental backup can break that restore chain; an earlier differential backup is not needed for a later differential restore."
+            ]
+          }
+        ],
+        "seconds": 14.078,
+        "usage": {
+          "requests": 5,
+          "rate_limits": 1,
+          "prompt_tokens": 5994,
+          "completion_tokens": 1839
+        }
+      }
+    }
+  ]
+}

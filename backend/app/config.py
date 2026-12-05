@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     lesson_store_capacity: int = Field(default=200, ge=1, le=2000)
     provider_timeout_seconds: float = Field(default=20, gt=0, le=60)
     generation_deadline_seconds: float = Field(default=45, gt=0, le=120)
+    quiz_deadline_seconds: float = Field(default=90, gt=0, le=120)
 
     @property
     def cors_origins(self) -> list[str]:

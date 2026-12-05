@@ -25,7 +25,7 @@ async def test_generate_public_response(client, app):
             assert set(option) == {"id", "text"}
     assert "correct_answer" not in response.text
     assert "correct_option_id" not in response.text
-    app.state.llm_service.generate.assert_awaited_once_with(SOURCE, 5)
+    app.state.llm_service.generate.assert_awaited_once_with(SOURCE, 5, "medium")
 
 
 @pytest.mark.parametrize("count", [5, 12, 20])
@@ -35,7 +35,7 @@ async def test_requested_question_count(client, app, count):
     )
     assert response.status_code == 200
     assert len(response.json()["questions"]) == count
-    app.state.llm_service.generate.assert_awaited_once_with(SOURCE, count)
+    app.state.llm_service.generate.assert_awaited_once_with(SOURCE, count, "medium")
 
 
 @pytest.mark.parametrize("count", [0, 1, 4, 21, 5.5, "5", True, None])

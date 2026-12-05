@@ -11,8 +11,16 @@ from app.config import Settings
 from app.main import create_app
 from app.personas import PERSONAS
 from app.schemas.lesson import LessonSchema
+from app.schemas.quiz import quiz_batch_model
 from app.storage.lesson_store import LessonStore
 from tests.conftest import SOURCE
+from tests.quality_fixtures import (
+    analysis_payload,
+    draft_payload,
+    feedback_review_payload,
+    provider_json,
+    review_payload,
+)
 from tests.test_error_handling import status_error
 from tests.test_instructor_integration import completion
 
@@ -44,7 +52,14 @@ def lesson_app(app, lesson, sample_quiz, clock):
     service.lessons = app.state.lesson_store
     service.quizzes = app.state.quiz_store
     service.llm.generate_lesson = AsyncMock(return_value=lesson)
-    service.llm.generate_lesson_quiz = AsyncMock(return_value=sample_quiz)
+    service.llm.generate_lesson_quiz = AsyncMock(
+        side_effect=lambda text, persona, count, **kwargs: quiz_batch_model(count)(
+            questions=[
+                sample_quiz.model_copy(update={"question": f"Question {index + 1}"})
+                for index in range(count)
+            ]
+        )
+    )
     return app
 
 
@@ -178,22 +193,39 @@ async def test_selected_prompt_is_trusted_and_separate(lesson_client, lesson, pe
     assert attack in arguments["messages"][1]["content"]
 
 
-async def test_quiz_uses_stored_lesson_and_hides_answers(lesson_client, lesson_app, lesson):
+@pytest.mark.parametrize("count", [5, 6, 20])
+async def test_quiz_uses_stored_lesson_and_hides_answers(lesson_client, lesson_app, lesson, count):
     data = await generate(lesson_client, "socratic_professor")
-    response = await lesson_client.post(f"/api/lessons/{data['lesson_id']}/quiz")
+    response = await lesson_client.post(
+        f"/api/lessons/{data['lesson_id']}/quiz", json={"question_count": count}
+    )
     assert response.status_code == 200
-    assert len(response.json()["options"]) == 4
+    assert len(response.json()["questions"]) == count
+    assert all(len(question["options"]) == 4 for question in response.json()["questions"])
     assert "correct_answer" not in response.text
     assert "correct_option_id" not in response.text
     lesson_app.state.llm_service.generate_lesson_quiz.assert_awaited_once_with(
-        lesson.as_quiz_source(),
+        SOURCE,
         "socratic_professor",
+        count,
+        lesson=lesson.as_quiz_source(),
+        difficulty="medium",
     )
+
+
+@pytest.mark.parametrize("count", [1, 4, 21, 5.5, True, "5", None])
+async def test_invalid_lesson_quiz_count(lesson_client, lesson_app, count):
+    data = await generate(lesson_client)
+    response = await lesson_client.post(
+        f"/api/lessons/{data['lesson_id']}/quiz", json={"question_count": count}
+    )
+    assert response.status_code == 422
+    lesson_app.state.llm_service.generate_lesson_quiz.assert_not_called()
 
 
 @pytest.mark.parametrize("reference,expected", [(str(uuid4()), 404), ("bad-id", 422)])
 async def test_missing_lesson(lesson_client, lesson_app, reference, expected):
-    response = await lesson_client.post(f"/api/lessons/{reference}/quiz")
+    response = await lesson_client.post(f"/api/lessons/{reference}/quiz", json={})
     assert response.status_code == expected
     lesson_app.state.llm_service.generate_lesson_quiz.assert_not_called()
 
@@ -201,19 +233,23 @@ async def test_missing_lesson(lesson_client, lesson_app, reference, expected):
 async def test_expired_lesson(lesson_client, lesson_app, clock):
     data = await generate(lesson_client)
     clock[0] += timedelta(seconds=60)
-    assert (await lesson_client.post(f"/api/lessons/{data['lesson_id']}/quiz")).status_code == 410
+    assert (
+        await lesson_client.post(f"/api/lessons/{data['lesson_id']}/quiz", json={})
+    ).status_code == 410
     lesson_app.state.llm_service.generate_lesson_quiz.assert_not_called()
 
 
 async def test_expiry_during_quiz_generation(lesson_client, lesson_app, clock, sample_quiz):
     data = await generate(lesson_client)
 
-    async def expire_during_inference(*_):
+    async def expire_during_inference(*_, **__):
         clock[0] += timedelta(seconds=60)
         return sample_quiz
 
     lesson_app.state.llm_service.generate_lesson_quiz.side_effect = expire_during_inference
-    assert (await lesson_client.post(f"/api/lessons/{data['lesson_id']}/quiz")).status_code == 410
+    assert (
+        await lesson_client.post(f"/api/lessons/{data['lesson_id']}/quiz", json={})
+    ).status_code == 410
     assert not lesson_app.state.quiz_store._quizzes
 
 
@@ -228,7 +264,9 @@ async def test_lesson_capacity_and_cleanup(lesson_client, lesson_app, clock):
     clock[0] += timedelta(seconds=60)
     second = await generate(lesson_client)
     assert first["lesson_id"] != second["lesson_id"]
-    assert (await lesson_client.post(f"/api/lessons/{first['lesson_id']}/quiz")).status_code == 404
+    assert (
+        await lesson_client.post(f"/api/lessons/{first['lesson_id']}/quiz", json={})
+    ).status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -318,9 +356,9 @@ async def test_instructor_retries_when_lesson_ignores_persona_style(lesson):
 
 
 @pytest.mark.parametrize(
-    "persona,is_correct", [("gen_z_tutor", True), ("socratic_professor", False)]
+    "persona,is_correct,count", [("gen_z_tutor", True, 5), ("socratic_professor", False, 20)]
 )
-async def test_complete_lesson_journey_real_instructor(persona, is_correct, lesson, sample_quiz):
+async def test_complete_lesson_journey_real_instructor(persona, is_correct, count, lesson):
     import json
 
     calls = []
@@ -328,13 +366,28 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, less
     def transport(request):
         body = json.loads(request.content)
         calls.append(body)
-        assert PERSONAS[persona].prompt in body["messages"][0]["content"]
-        if "Studied lesson:" in body["messages"][1]["content"]:
-            assert lesson.as_quiz_source() in body["messages"][1]["content"]
-            content = sample_quiz.model_dump_json()
+        stage = len(calls)
+        if stage == 1:
+            assert PERSONAS[persona].prompt in body["messages"][0]["content"]
+        elif stage == 2:
+            assert body["messages"][1]["content"] == SOURCE
         else:
-            content = lesson.model_dump_json()
-        return httpx.Response(200, json=completion(content))
+            data = json.loads(body["messages"][1]["content"])
+            assert data["original_notes"] == SOURCE
+            if stage in (3, 4):
+                assert data["studied_lesson"] == lesson.as_quiz_source()
+            if stage == 3:
+                assert data["question_count"] == count
+            elif stage == 4:
+                assert all("correct_option_id" not in item for item in data["questions"])
+        outputs = (
+            lesson,
+            analysis_payload(),
+            draft_payload(count),
+            review_payload(count),
+            feedback_review_payload(count),
+        )
+        return httpx.Response(200, json=completion(provider_json(outputs[stage - 1])))
 
     def sdk(**_):
         return AsyncGroq(
@@ -349,14 +402,18 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, less
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
             generated_lesson = await generate(client, persona)
-            response = await client.post(f"/api/lessons/{generated_lesson['lesson_id']}/quiz")
+            response = await client.post(
+                f"/api/lessons/{generated_lesson['lesson_id']}/quiz",
+                json={"question_count": count},
+            )
             assert response.status_code == 200
+            assert len(response.json()["questions"]) == count
             assert "correct_option_id" not in response.text
-            quiz = response.json()
+            quiz = response.json()["questions"][0]
             selected = next(
                 option
                 for option in quiz["options"]
-                if (option["text"] == sample_quiz.correct_answer) is is_correct
+                if (option["text"] == "Follow the negative gradient.") is is_correct
             )
             graded = await client.post(
                 "/api/quiz/submit",
@@ -367,4 +424,4 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, less
             )
             assert graded.status_code == 200
             assert graded.json()["is_correct"] is is_correct
-    assert len(calls) == 2
+    assert len(calls) == 5

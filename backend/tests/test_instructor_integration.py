@@ -13,6 +13,13 @@ from app.errors import AppError
 from app.main import create_app
 from app.services.llm_service import LLMService
 from tests.conftest import SOURCE
+from tests.quality_fixtures import (
+    analysis_payload,
+    draft_payload,
+    feedback_review_payload,
+    provider_json,
+    review_payload,
+)
 
 
 def completion(content: str) -> dict:
@@ -34,33 +41,38 @@ def completion(content: str) -> dict:
 
 async def run_with_transport(handler, settings=None):
     settings = settings or Settings(_env_file=None, groq_api_key="test-only")
-    sdk = AsyncGroq(
-        api_key="test-only",
-        max_retries=0,
-        http_client=httpx.AsyncClient(
-            transport=httpx.MockTransport(handler),
-        ),
-    )
-    with patch("app.services.llm_service.AsyncGroq", return_value=sdk):
+    with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(handler)):
         return await LLMService(settings).generate(SOURCE)
 
 
-async def test_real_instructor_and_sdk_validate_quiz(sample_batch):
+def mock_sdk(handler):
+    def create(**_):
+        return AsyncGroq(
+            api_key="test-only",
+            max_retries=0,
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        )
+
+    return create
+
+
+async def test_real_instructor_and_sdk_validate_quiz():
     requests = []
+    outputs = [analysis_payload(), draft_payload(5), review_payload(5), feedback_review_payload(5)]
 
     def handler(request):
         body = json.loads(request.content)
         requests.append(body)
         assert body["model"] == "openai/gpt-oss-20b"
-        assert body["temperature"] == 0.2
+        assert body["temperature"] == (0 if len(requests) >= 3 else 0.2)
         assert body["reasoning_effort"] == "low"
         assert body["response_format"]["type"] == "json_object"
         assert SOURCE in str(body["messages"])
-        return httpx.Response(200, json=completion(sample_batch.model_dump_json()))
+        return httpx.Response(200, json=completion(provider_json(outputs.pop(0))))
 
     generated = await run_with_transport(handler)
-    assert generated.model_dump() == sample_batch.model_dump()
-    assert len(requests) == 1
+    assert generated.model_dump() == draft_payload(5).model_dump()
+    assert len(requests) == 4
 
 
 @pytest.mark.parametrize(
@@ -135,26 +147,20 @@ async def test_unavailable_model_gives_configuration_feedback():
     assert "private" not in error.value.message
 
 
-async def test_api_to_instructor_to_store_and_grading_round_trip(sample_batch):
+async def test_api_to_instructor_to_store_and_grading_round_trip():
     calls = []
+    outputs = [analysis_payload(), draft_payload(5), review_payload(5), feedback_review_payload(5)]
 
     def handler(request):
         calls.append(request)
-        return httpx.Response(200, json=completion(sample_batch.model_dump_json()))
+        return httpx.Response(200, json=completion(provider_json(outputs.pop(0))))
 
     settings = Settings(_env_file=None, groq_api_key="test-only")
     app = create_app(settings)
-    sdk = AsyncGroq(
-        api_key="test-only",
-        max_retries=0,
-        http_client=httpx.AsyncClient(
-            transport=httpx.MockTransport(handler),
-        ),
-    )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
-        with patch("app.services.llm_service.AsyncGroq", return_value=sdk):
+        with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(handler)):
             generated = await client.post("/api/quiz/generate", json={"text": SOURCE})
         assert generated.status_code == 200
         assert "correct_answer" not in generated.text
@@ -162,9 +168,7 @@ async def test_api_to_instructor_to_store_and_grading_round_trip(sample_batch):
         assert len(generated.json()["questions"]) == 5
         quiz = generated.json()["questions"][0]
         assert len(quiz["options"]) == 4
-        correct = next(
-            o for o in quiz["options"] if o["text"] == sample_batch.questions[0].correct_answer
-        )
+        correct = next(o for o in quiz["options"] if o["text"] == "Follow the negative gradient.")
         graded = await client.post(
             "/api/quiz/submit",
             json={
@@ -175,4 +179,4 @@ async def test_api_to_instructor_to_store_and_grading_round_trip(sample_batch):
         assert graded.status_code == 200
         assert graded.json()["is_correct"] is True
         assert graded.json()["correct_option_id"] == correct["id"]
-    assert len(calls) == 1
+    assert len(calls) == 4

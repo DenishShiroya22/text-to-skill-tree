@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import * as api from '../services/api'
-import type { QuizResponse, Status, SubmitAnswerResponse } from '../types/quiz'
+import type { Difficulty, QuizResponse, Status, SubmitAnswerResponse } from '../types/quiz'
 import { PERSONAS } from '../types/lesson'
-import type { LearningMode, LessonResponse, LessonStatus, PersonaId } from '../types/lesson'
+import type { LessonResponse, LessonStatus, PersonaId } from '../types/lesson'
 
 export const MIN_TEXT_LENGTH = 20
 export const MAX_TEXT_LENGTH = 12000
@@ -20,7 +20,6 @@ const message = (error: unknown) => error instanceof api.ApiRequestError
   ? error.message : 'Something went wrong. Please try again.'
 
 interface QuizState {
-  learningMode: LearningMode
   selectedPersona: PersonaId
   currentLesson: LessonResponse | null
   lessonStatus: LessonStatus
@@ -29,6 +28,7 @@ interface QuizState {
   requestEpoch: number
   text: string
   questionCount: number
+  difficulty: Difficulty
   questions: QuizResponse[]
   currentQuestionIndex: number
   results: Record<string, SubmitAnswerResponse>
@@ -40,14 +40,12 @@ interface QuizState {
   error: string | null
   setText: (text: string) => void
   setQuestionCount: (count: number) => void
+  setDifficulty: (difficulty: Difficulty) => void
   nextQuestion: () => void
   previousQuestion: () => void
-  generateQuiz: () => Promise<void>
   selectOption: (id: string) => void
   submitAnswer: () => Promise<void>
-  resetQuiz: () => void
   clearError: () => void
-  setLearningMode: (mode: LearningMode) => void
   setSelectedPersona: (persona: PersonaId) => void
   generateLesson: () => Promise<void>
   generateLessonQuiz: (force?: boolean) => Promise<void>
@@ -66,24 +64,26 @@ const emptyLessonState = {
   lessonView: 'lesson' as 'lesson' | 'quiz',
 }
 export const initialState = {
-  ...emptyQuizState, ...emptyLessonState, text: '', questionCount: 5,
-  learningMode: 'quiz' as LearningMode, selectedPersona: 'gen_z_tutor' as PersonaId, requestEpoch: 0,
+  ...emptyQuizState, ...emptyLessonState, text: '', questionCount: 5, difficulty: 'medium' as Difficulty,
+  selectedPersona: 'gen_z_tutor' as PersonaId, requestEpoch: 0,
 }
 
 export const useQuizStore = create<QuizState>((set, get) => ({
   ...initialState,
   setText: (text) => {
-    if (get().learningMode === 'lesson') {
-      if (text !== get().text) set({ ...emptyQuizState, ...emptyLessonState, text,
-        requestEpoch: get().requestEpoch + 1 })
-      return
-    }
-    if (!busy(get().status) && !get().quiz) set({ text, error: null, status: 'idle' })
+    if (text !== get().text) set({ ...emptyQuizState, ...emptyLessonState, text,
+      requestEpoch: get().requestEpoch + 1 })
   },
   setQuestionCount: (questionCount) => {
-    if (!busy(get().status) && !get().quiz && Number.isInteger(questionCount)
+    if (!busy(get().status) && Number.isInteger(questionCount)
       && questionCount >= MIN_QUESTION_COUNT && questionCount <= MAX_QUESTION_COUNT) {
-      set({ questionCount })
+      if (questionCount !== get().questionCount) set({ ...emptyQuizState,
+        questionCount, lessonView: 'lesson', requestEpoch: get().requestEpoch + 1 })
+    }
+  },
+  setDifficulty: (difficulty) => {
+    if (!busy(get().status) && difficulty !== get().difficulty) {
+      set({ ...emptyQuizState, difficulty, lessonView: 'lesson', requestEpoch: get().requestEpoch + 1 })
     }
   },
   nextQuestion: () => {
@@ -104,20 +104,6 @@ export const useQuizStore = create<QuizState>((set, get) => ({
     set({ currentQuestionIndex: index, quiz, selectedOptionId: selections[quiz.quiz_id] || null,
       result, status: result.is_correct ? 'correct' : 'incorrect', error: null })
   },
-  generateQuiz: async () => {
-    if (get().learningMode === 'lesson') { await get().generateLessonQuiz(true); return }
-    const { text, questionCount, status } = get()
-    if (busy(status)) return
-    const error = validateText(text)
-    if (error) { set({ error, status: 'error' }); return }
-    const epoch = get().requestEpoch + 1
-    set({ ...emptyQuizState, status: 'generating', requestEpoch: epoch })
-    try {
-      const { questions } = await api.generateQuiz({ text: text.trim(), question_count: questionCount })
-      if (get().requestEpoch !== epoch) return
-      set({ questions, quiz: questions[0], status: 'ready' })
-    } catch (error) { if (get().requestEpoch === epoch) set({ status: 'error', error: message(error) }) }
-  },
   selectOption: (id) => {
     if (!busy(get().status) && !get().result && get().quiz?.options.some((o) => o.id === id)) {
       set({ selectedOptionId: id, selections: { ...get().selections, [get().quiz!.quiz_id]: id }, error: null, status: 'ready' })
@@ -136,22 +122,15 @@ export const useQuizStore = create<QuizState>((set, get) => ({
         status: result.is_correct ? 'correct' : 'incorrect' })
     } catch (error) { if (get().requestEpoch === epoch) set({ status: 'error', error: message(error) }) }
   },
-  resetQuiz: () => {
-    if (!busy(get().status)) get().returnToInput()
-  },
   clearError: () => set({ error: null, status: get().quiz ? 'ready' : 'idle' }),
-  setLearningMode: (learningMode) => {
-    if (learningMode !== get().learningMode) set({ ...emptyQuizState, ...emptyLessonState,
-      learningMode, requestEpoch: get().requestEpoch + 1 })
-  },
   setSelectedPersona: (selectedPersona) => {
     if (selectedPersona !== get().selectedPersona && PERSONAS.some((item) => item.id === selectedPersona)) {
       set({ ...emptyQuizState, ...emptyLessonState, selectedPersona, requestEpoch: get().requestEpoch + 1 })
     }
   },
   generateLesson: async () => {
-    const { text, selectedPersona, learningMode, lessonStatus } = get()
-    if (learningMode !== 'lesson' || lessonStatus === 'generating') return
+    const { text, selectedPersona, lessonStatus } = get()
+    if (lessonStatus === 'generating') return
     const error = validateText(text)
     if (error) { set({ lessonStatus: 'error', lessonError: error }); return }
     const epoch = get().requestEpoch + 1
@@ -165,15 +144,15 @@ export const useQuizStore = create<QuizState>((set, get) => ({
     }
   },
   generateLessonQuiz: async (force = false) => {
-    const { currentLesson, learningMode, status, quiz } = get()
-    if (!currentLesson || learningMode !== 'lesson' || busy(status)) return
+    const { currentLesson, status, quiz, questionCount, difficulty } = get()
+    if (!currentLesson || busy(status)) return
     if (quiz && !force) { set({ lessonView: 'quiz' }); return }
     const epoch = get().requestEpoch + 1
     set({ ...emptyQuizState, lessonView: 'quiz', status: 'generating', requestEpoch: epoch })
     try {
-      const quiz = await api.generateLessonQuiz(currentLesson.lesson_id)
+      const { questions } = await api.generateLessonQuiz(currentLesson.lesson_id, questionCount, difficulty)
       if (get().requestEpoch !== epoch) return
-      set({ quiz, questions: [quiz], status: 'ready' })
+      set({ quiz: questions[0], questions, status: 'ready' })
     } catch (error) {
       if (get().requestEpoch === epoch) set({ status: 'error', error: message(error) })
     }

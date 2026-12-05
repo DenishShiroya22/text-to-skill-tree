@@ -31,6 +31,8 @@ def register_error_handlers(app: FastAPI) -> None:
             return error_response(
                 422, "invalid_persona", "Choose The Gen Z Tutor or The Socratic Professor."
             )
+        if any(error["loc"][-1:] == ("difficulty",) for error in exc.errors()):
+            return error_response(422, "invalid_difficulty", "Choose easy, medium, or hard.")
         return error_response(
             422,
             "invalid_request",

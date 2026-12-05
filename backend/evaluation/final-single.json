@@ -1,0 +1,57 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "baseline_commit": "4a630626fc45bebde8cc10c00ab50b89f35407ed",
+  "count": 1,
+  "difficulty": "medium",
+  "results": [
+    {
+      "id": "math-mean",
+      "improved": {
+        "questions": [
+          {
+            "question": "In the data set “2, 4, 9”, the mean is 5 and the median is 4. If the value 9 is replaced by 24, which of the following statements correctly describes the changes to the mean and median?",
+            "concept": "Effect of changing an extreme value",
+            "learning_objective": "Illustrate how replacing an extreme observation can increase the mean while keeping the median constant.",
+            "question_type": "cause_effect",
+            "difficulty": "medium",
+            "evidence": [
+              "Replacing 9 with 24 increases the sum by 15, so the mean rises by 5. The median remains 4 because the middle observation did not change."
+            ],
+            "options": [
+              {
+                "id": "A",
+                "text": "The mean decreases and the median increases.",
+                "rationale": "Incorrect: the mean rises, not decreases."
+              },
+              {
+                "id": "B",
+                "text": "The mean increases and the median stays the same.",
+                "rationale": "Correct: the mean rises by 5, median unchanged."
+              },
+              {
+                "id": "C",
+                "text": "Both the mean and the median increase.",
+                "rationale": "Incorrect: the median does not change."
+              },
+              {
+                "id": "D",
+                "text": "The mean stays the same and the median decreases.",
+                "rationale": "Incorrect: the mean changes, median does not."
+              }
+            ],
+            "correct_option_id": "B",
+            "explanation": "Replacing an extreme value (9) with a larger number (24) adds 15 to the total sum, raising the mean by 5. The sorted order remains 2, 4, 24, so the middle value is still 4, leaving the median unchanged.",
+            "takeaway": "Extreme values affect the mean but not the median when the middle observation stays the same."
+          }
+        ],
+        "seconds": 7.237,
+        "usage": {
+          "requests": 4,
+          "rate_limits": 0,
+          "prompt_tokens": 4976,
+          "completion_tokens": 1125
+        }
+      }
+    }
+  ]
+}

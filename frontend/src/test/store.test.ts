@@ -7,8 +7,8 @@ it('rejects oversized and whitespace-only input', async () => {
   expect(validateText('x'.repeat(12001))).toBe('Keep your content to 12,000 characters or fewer.')
   expect(validateText('x'.repeat(12000))).toBeNull()
   useQuizStore.getState().setText('   ')
-  await useQuizStore.getState().generateQuiz()
-  expect(useQuizStore.getState().status).toBe('error')
+  await useQuizStore.getState().generateLesson()
+  expect(useQuizStore.getState().lessonStatus).toBe('error')
   expect(useQuizStore.getState().quiz).toBeNull()
 })
 
@@ -31,6 +31,6 @@ it('rejects question counts outside the whole-number 5–20 range', () => {
   }
   useQuizStore.getState().setQuestionCount(20)
   expect(useQuizStore.getState().questionCount).toBe(20)
-  useQuizStore.getState().resetQuiz()
+  useQuizStore.getState().returnToInput()
   expect(useQuizStore.getState().questionCount).toBe(20)
 })

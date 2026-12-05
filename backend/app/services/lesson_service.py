@@ -3,9 +3,9 @@ from uuid import UUID
 
 from app.errors import AppError
 from app.schemas.lesson import GenerateLessonRequest, LessonResponse
-from app.schemas.quiz import QuizResponse
+from app.schemas.quiz import Difficulty, QuizSetResponse
 from app.services.llm_service import LLMService
-from app.services.quiz_service import create_public_quiz
+from app.services.quiz_service import create_public_quizzes
 from app.storage.lesson_store import LessonStore
 from app.storage.quiz_store import QuizStore
 
@@ -36,9 +36,17 @@ class LessonService:
             **lesson.model_dump(exclude={"source_sufficient"}),
         )
 
-    async def generate_quiz(self, lesson_id: UUID) -> QuizResponse:
+    async def generate_quiz(
+        self, lesson_id: UUID, question_count: int = 5, difficulty: Difficulty = "medium"
+    ) -> QuizSetResponse:
         stored = self.lessons.get(lesson_id)
-        quiz = await self.llm.generate_lesson_quiz(stored.lesson.as_quiz_source(), stored.persona)
+        batch = await self.llm.generate_lesson_quiz(
+            stored.source_text,
+            stored.persona,
+            question_count,
+            lesson=stored.lesson.as_quiz_source(),
+            difficulty=difficulty,
+        )
         # A lesson that expired during inference must not produce a new active quiz.
         self.lessons.get(lesson_id)
-        return create_public_quiz(quiz, self.quizzes)
+        return create_public_quizzes(batch, self.quizzes)

@@ -1,4 +1,13 @@
 import type { QuizResponse, QuizSetResponse } from '../types/quiz'
+import type { LessonResponse } from '../types/lesson'
+
+export const lesson: LessonResponse = {
+  lesson_id: '266d6a0b-9e03-4be6-85b1-1d6e311e5421', persona: 'gen_z_tutor',
+  title: 'Gradient descent, one step at a time',
+  explanation: 'Gradient descent reduces a loss function by moving against its gradient. Think of each update as a careful step downhill, bringing the model toward a lower loss.',
+  key_points: ['Loss measures error.', 'The gradient points uphill.', 'Descent follows the negative gradient.'],
+  example: 'Like walking downhill, take a step toward a lower value of the loss function.',
+}
 
 export const source = 'Gradient descent minimizes a loss function by following the negative gradient.'
 export const quiz: QuizResponse = {

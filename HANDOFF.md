@@ -1,5 +1,23 @@
 # Phase 2 engineering handoff
 
+## Quiz quality update — 2026-11-09
+
+All quiz entry points use concept analysis, exact source quotes, a draft, a blinded solver, and a separate feedback audit. One repair pass replaces only rejected questions. Tutor quizzes use the original notes for facts and the generated lesson for scope. Difficulty defaults to medium, and the website retains the 5–20 question selector. API callers who need the original one-question shape can use `POST /api/quiz/generate/single`. Grading is local and returns reviewed explanations only after submission.
+
+See [the evaluation report](backend/evaluation/README.md) for the ten-passage dataset, scored samples, token usage, rate-limit failures, and reproduction commands. The automated suite uses mocked responses: 150 backend and 50 frontend tests, plus lint, type checking and production build.
+
+## Integrated learning flow update — 2026-10-24
+
+The website now opens directly into tutor-led learning. The separate Phase 1 practice section and mode switch are removed. Paste notes, choose a tutor, read the lesson, then select 5–20 questions below it. Lesson quizzes return a batch using the existing exact-count validation, atomic storage, navigation, answer retention and scores. Changing the count clears cached questions while preserving the lesson. The direct-source practice API remains available for compatibility.
+
+`POST /api/lessons/{lesson_id}/quiz` now requires a JSON object, e.g. `{"question_count": 10}` (an empty object defaults to 5), and returns `{"questions": [...]}`. The original single-question response is superseded. Updated frontend and backend must run together.
+
+The UI copy is shortened: one heading and subtitle, concise input/tutor labels, a quiet empty state, and direct correct/incorrect feedback. Promotional badges, mode cards, journey slogans, repeated footnotes, and footer taglines are removed.
+
+Verification for that update: 129 backend tests and 49 frontend tests passed; TypeScript, ESLint, Ruff checks/format, production build and diff whitespace checks passed. A live browser check generated a tutor lesson and six-question quiz, verified grading, next-question navigation and returning to the lesson. A 320px viewport had equal content/client widths (305px), with no horizontal overflow. Local preview: `exports/integrated-learning-preview.png`.
+
+The sections below record the original Phase 2 delivery and its verification; descriptions of separate modes and single-question checks are historical.
+
 Phase 2 extends the existing implementation in `E:\game`. The baseline was a clean `main` working tree at `4a439000ecc774e89cf5ce7aa6cb132c6f626826` (the user's question-count commit). Phase 1 was not rebuilt. Its 5–20-question practice UI/API and all existing tests are retained.
 
 ## Implementation

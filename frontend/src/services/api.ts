@@ -1,4 +1,5 @@
-import type { ApiError, GenerateQuizRequest, QuizResponse, QuizSetResponse, SubmitAnswerRequest, SubmitAnswerResponse } from '../types/quiz'
+import { DIFFICULTIES } from '../types/quiz'
+import type { ApiError, Difficulty, GenerateQuizRequest, QuizResponse, QuizSetResponse, SubmitAnswerRequest, SubmitAnswerResponse } from '../types/quiz'
 import type { GenerateLessonRequest, LessonResponse } from '../types/lesson'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001').replace(/\/$/, '')
@@ -10,9 +11,9 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request(path: string, body: unknown): Promise<unknown> {
+async function request(path: string, body: unknown, timeoutMs = 60000): Promise<unknown> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 60000)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'POST',
@@ -50,6 +51,7 @@ function isApiError(value: unknown): value is ApiError {
 
 function isQuestion(data: unknown): data is QuizResponse {
   if (!isRecord(data) || typeof data.quiz_id !== 'string' || typeof data.question !== 'string'
+    || (data.difficulty !== undefined && !DIFFICULTIES.some((item) => item === data.difficulty))
     || !Array.isArray(data.options) || data.options.length !== 4
     || !data.options.every((option: unknown) => isRecord(option)
       && typeof option.id === 'string' && typeof option.text === 'string')
@@ -60,7 +62,7 @@ function isQuestion(data: unknown): data is QuizResponse {
 }
 
 export async function generateQuiz(body: GenerateQuizRequest): Promise<QuizSetResponse> {
-  const data = await request('/api/quiz/generate', body)
+  const data = await request('/api/quiz/generate', body, 125000)
   if (!isRecord(data) || !Array.isArray(data.questions)
     || data.questions.length !== body.question_count || !data.questions.every(isQuestion)
     || new Set(data.questions.map((question) => question.quiz_id)).size !== body.question_count) {
@@ -72,7 +74,9 @@ export async function generateQuiz(body: GenerateQuizRequest): Promise<QuizSetRe
 export async function submitAnswer(body: SubmitAnswerRequest): Promise<SubmitAnswerResponse> {
   const data = await request('/api/quiz/submit', body)
   if (!isRecord(data) || typeof data.is_correct !== 'boolean'
-    || typeof data.correct_option_id !== 'string' || typeof data.message !== 'string') {
+    || typeof data.correct_option_id !== 'string' || typeof data.message !== 'string'
+    || [data.explanation, data.selected_option_rationale, data.takeaway]
+      .some((value) => value !== undefined && typeof value !== 'string')) {
     throw new ApiRequestError('The server returned an invalid result. Please try again.', 'invalid_response', 502)
   }
   return data as unknown as SubmitAnswerResponse
@@ -91,10 +95,13 @@ export async function generateLesson(body: GenerateLessonRequest): Promise<Lesso
   return data as unknown as LessonResponse
 }
 
-export async function generateLessonQuiz(lessonId: string): Promise<QuizResponse> {
-  const data = await request(`/api/lessons/${encodeURIComponent(lessonId)}/quiz`, {})
-  if (!isQuestion(data)) {
+export async function generateLessonQuiz(lessonId: string, questionCount: number, difficulty: Difficulty = 'medium'): Promise<QuizSetResponse> {
+  const body = { question_count: questionCount, ...(difficulty !== 'medium' && { difficulty }) }
+  const data = await request(`/api/lessons/${encodeURIComponent(lessonId)}/quiz`, body, 125000)
+  if (!isRecord(data) || !Array.isArray(data.questions)
+    || data.questions.length !== questionCount || !data.questions.every(isQuestion)
+    || new Set(data.questions.map((question) => question.quiz_id)).size !== questionCount) {
     throw new ApiRequestError('The server returned an invalid quiz. Please try again.', 'invalid_response', 502)
   }
-  return data
+  return data as unknown as QuizSetResponse
 }

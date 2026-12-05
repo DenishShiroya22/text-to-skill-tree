@@ -1,0 +1,21 @@
+passage,pipeline,question,relevance,correctness,clarity,distractors,learning,notes
+cs-cache,baseline,1,5,5,5,1,2,Encryption and permanent storage are easy to dismiss.
+cs-cache,baseline,2,5,5,5,2,2,Mostly a definition with invented alternatives.
+cs-cache,baseline,3,5,5,5,2,2,Mostly a definition with weak alternatives.
+cs-cache,baseline,4,5,5,5,2,2,Direct recall; the entire memory is implausible.
+cs-cache,baseline,5,5,5,5,1,3,Useful pattern but distractors use extreme claims.
+cs-cache,preliminary,1,5,4,3,2,4,Tests line reuse; the line exploits locality rather than improving the access pattern.
+cs-cache,preliminary,2,5,1,2,2,3,Stride 10 does not establish which cache lines are used.
+cs-cache,preliminary,3,5,4,4,2,4,Useful causal reasoning; two distractors are extreme and feedback should stress eviction.
+cs-cache,preliminary,4,5,1,3,1,2,Dirty data can still be a hit; multiple choices describe the data as present.
+cs-cache,preliminary,5,5,5,5,4,4,Meaningful contrast between spatial locality and repeated use of one address.
+math-mean,baseline,1,5,5,5,3,3,Direct use of the supplied worked example.
+math-mean,baseline,2,5,5,5,4,3,Plausible confusion with endpoints and mean; direct recall.
+math-mean,baseline,3,5,5,5,3,3,Useful calculation with unmotivated numeric alternatives.
+math-mean,baseline,4,5,5,4,1,2,Yes overlaps both proposed changed values; answer is a binary observation.
+math-mean,baseline,5,5,1,2,1,2,The range also changes in the source example.
+math-mean,preliminary,1,5,5,5,3,5,Generalizes the effect; correct option is noticeably longer than some alternatives.
+math-mean,preliminary,2,5,5,5,4,3,Asks for a reason alongside the recalled median.
+math-mean,preliminary,3,5,5,5,5,4,Plausible combinations separate what changes from what stays fixed.
+math-mean,preliminary,4,5,4,4,3,4,Good conceptual distinction; robustness needs the ordering to remain unchanged.
+math-mean,preliminary,5,5,5,5,3,3,Useful foundational recall with several easy distractors.
