@@ -1,5 +1,13 @@
 # Phase 2 engineering handoff
 
+## Lesson output recovery — 2026-12-06
+
+The reported frontend lesson error was reproduced as Groq HTTP 400 `json_validate_failed`, including malformed JSON and outputs missing required lesson fields. It was intermittent: the same gradient-descent notes could also succeed. The service translated the 400 to a safe 502 immediately; lessons previously bypassed the shared recovery loop.
+
+Lessons on `openai/gpt-oss-20b` / `openai/gpt-oss-120b` now use Instructor's typed tool-call mode, preserving the configured model, Pydantic constraints, source-sufficiency checks and persona validation. Provider JSON/tool-generation errors have bounded recovery under the existing configuration; lessons also participate in short rate retries and cooldowns. Request-size pacing includes tool/response schemas. Strict JSON-schema mode was tested but still produced provider validation failures, so it was not retained. No raw failed-generation text or credentials are logged or returned.
+
+Verification: **268 backend tests passed**, including five new regressions for recognized output failures, retry exhaustion, non-retryable request errors and mixed output/rate failures. Ruff lint/format passed. Both tutors generated live lessons from the user's notes; the Gen Z lesson was then generated through the actual frontend and visibly rendered with its takeaways/example and quiz controls. A Socratic trial also encountered a Pydantic lesson-validation failure before a later successful trial; these checks are smoke tests, not a universal reliability or educational-accuracy claim. The backend was restarted with the fix. Assessment/Phase 3 acceptance remains separate from this lesson repair.
+
 ## Phase 2.6 — implemented safeguards, live acceptance blocked
 
 Starting revision: `3128c21bf4e39395ef97e930134eac97e46b0eb2`; its 228 backend and 56 frontend tests passed. The new full suite passes **263 backend tests and 56 frontend tests**, plus Ruff lint/format, ESLint, TypeScript and production build. Existing frontend design, personas, assessment APIs, grading, diagnostics and practice remain intact. The configured generation model, existing local `.env` and dependencies are unchanged. No Phase 3 work was added.

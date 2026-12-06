@@ -299,12 +299,99 @@ async def test_lesson_missing_key():
         ).status_code == 503
 
 
+@pytest.mark.parametrize("code", ["json_validate_failed", "tool_use_failed"])
+async def test_provider_output_failure_retries_with_typed_tool_response(lesson, code):
+    from tests.test_instructor_integration import mock_sdk
+
+    calls = []
+
+    def transport(request):
+        import json
+
+        body = json.loads(request.content)
+        calls.append(body)
+        assert "response_format" not in body
+        tool = body["tools"][0]["function"]
+        assert tool["name"] == "LessonSchema"
+        assert tool["parameters"]["additionalProperties"] is False
+        if len(calls) == 1:
+            return httpx.Response(
+                400,
+                json={
+                    "error": {
+                        "code": code,
+                        "message": "private provider output",
+                        "failed_generation": "private content",
+                    }
+                },
+            )
+        return httpx.Response(200, json=completion(lesson.model_dump_json(), "LessonSchema"))
+
+    app = create_app(Settings(_env_file=None, groq_api_key="test-only"))
+    with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(transport)):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post("/api/lessons/generate", json={"text": SOURCE})
+    assert response.status_code == 200
+    assert response.json()["title"] == lesson.title
+    assert len(calls) == 2
+    assert len(app.state.lesson_store._lessons) == 1
+    assert "private" not in response.text
+
+
+@pytest.mark.parametrize("code,count", [("json_validate_failed", 2), ("invalid_request_error", 1)])
+async def test_provider_output_recovery_is_bounded_and_configuration_errors_are_not_retried(
+    code, count
+):
+    from tests.test_instructor_integration import mock_sdk
+
+    calls = []
+
+    def transport(request):
+        calls.append(request)
+        return httpx.Response(400, json={"error": {"code": code, "message": "private details"}})
+
+    app = create_app(Settings(_env_file=None, groq_api_key="test-only"))
+    with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(transport)):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post("/api/lessons/generate", json={"text": SOURCE})
+    assert response.status_code == 502
+    assert len(calls) == count
+    assert not app.state.lesson_store._lessons
+    assert "private" not in response.text
+
+
+async def test_output_retry_followed_by_disabled_rate_retry_fails_explicitly():
+    from tests.test_instructor_integration import mock_sdk
+
+    calls = []
+
+    def transport(request):
+        calls.append(request)
+        if len(calls) == 1:
+            return httpx.Response(400, json={"error": {"code": "json_validate_failed"}})
+        return httpx.Response(429, headers={"retry-after": "0"}, json={"error": {"message": "TPM"}})
+
+    app = create_app(Settings(_env_file=None, groq_api_key="test-only", provider_rate_retries=0))
+    with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(transport)):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post("/api/lessons/generate", json={"text": SOURCE})
+    assert response.status_code == 429
+    assert response.json()["error"]["code"] == "provider_rate_limit"
+    assert len(calls) == 2
+
+
 async def test_real_instructor_rejects_bad_lesson_after_retries():
     calls = []
 
     def transport(request):
         calls.append(request)
-        return httpx.Response(200, json=completion('{"title":"bad"}'))
+        return httpx.Response(200, json=completion('{"title":"bad"}', "LessonSchema"))
 
     def sdk(**_):
         return AsyncGroq(
@@ -335,7 +422,7 @@ async def test_instructor_retries_when_lesson_ignores_persona_style(lesson):
 
     def transport(request):
         calls.append(request)
-        return httpx.Response(200, json=completion(neutral.model_dump_json()))
+        return httpx.Response(200, json=completion(neutral.model_dump_json(), "LessonSchema"))
 
     def sdk(**_):
         return AsyncGroq(
@@ -389,7 +476,13 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, coun
             review_payload(count),
             feedback_review_payload(count),
         )
-        return httpx.Response(200, json=completion(provider_json(outputs[stage - 1], body)))
+        return httpx.Response(
+            200,
+            json=completion(
+                provider_json(outputs[stage - 1], body),
+                "LessonSchema" if stage == 1 else None,
+            ),
+        )
 
     def sdk(**_):
         return AsyncGroq(

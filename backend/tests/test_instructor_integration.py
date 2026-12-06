@@ -22,7 +22,23 @@ from tests.quality_fixtures import (
 )
 
 
-def completion(content: str) -> dict:
+def completion(content: str, tool_name: str | None = None) -> dict:
+    message = {"role": "assistant", "content": content}
+    if tool_name:
+        message = {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call-test",
+                    "type": "function",
+                    "function": {
+                        "name": tool_name,
+                        "arguments": content,
+                    },
+                }
+            ],
+        }
     return {
         "id": "chat-test",
         "object": "chat.completion",
@@ -31,8 +47,8 @@ def completion(content: str) -> dict:
         "choices": [
             {
                 "index": 0,
-                "message": {"role": "assistant", "content": content},
-                "finish_reason": "stop",
+                "message": message,
+                "finish_reason": "tool_calls" if tool_name else "stop",
             }
         ],
         "usage": {"prompt_tokens": 10, "completion_tokens": 10, "total_tokens": 20},
