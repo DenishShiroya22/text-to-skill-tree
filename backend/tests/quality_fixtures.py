@@ -65,6 +65,18 @@ def provider_json(payload, body=None):
                 for i in range(count)
             ],
         )
+        tool_name = body.get("tools", [{}])[0].get("function", {}).get("name") if body else None
+        if tool_name == "EvidenceBlueprint" or isinstance(request.get("original_notes"), list):
+            passages = request["original_notes"]
+            for concept in data["concepts"]:
+                quote = concept.pop("evidence")
+                concept["evidence_id"] = next(
+                    (item["id"] for item in passages if item["text"] == quote), len(passages) + 1
+                )
+            for plan in data["planned_questions"]:
+                plan["supporting_concept_ids"] = [
+                    i for i in plan.pop("evidence_ids") if i != plan["concept_id"]
+                ]
         return json.dumps(data)
     if isinstance(payload, QuizDraftBatch):
         plans = request.get("plans") or [{"plan_id": i + 1} for i in range(len(payload.questions))]

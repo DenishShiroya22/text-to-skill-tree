@@ -42,6 +42,7 @@ interface QuizState {
   summary: AssessmentSummary | null
   summaryStatus: 'idle' | 'loading' | 'ready' | 'error'
   summaryError: string | null
+  quizRetryAt: number | null
   setText: (text: string) => void
   setQuestionCount: (count: number) => void
   setDifficulty: (difficulty: Difficulty) => void
@@ -66,6 +67,7 @@ const emptyQuizState = {
   results: {} as Record<string, SubmitAnswerResponse>, selections: {} as Record<string, string>,
   assessmentId: null as string | null, summary: null as AssessmentSummary | null,
   summaryStatus: 'idle' as 'idle' | 'loading' | 'ready' | 'error', summaryError: null as string | null,
+  quizRetryAt: null as number | null,
 }
 const emptyLessonState = {
   currentLesson: null, lessonStatus: 'idle' as LessonStatus, lessonError: null,
@@ -161,7 +163,10 @@ export const useQuizStore = create<QuizState>((set, get) => ({
     const epoch = get().requestEpoch + 1
     set({ ...emptyQuizState, lessonView: 'quiz', status: 'generating', requestEpoch: epoch })
     try {
-      const { questions, assessment_id } = await api.generateLessonQuiz(currentLesson.lesson_id, questionCount, difficulty)
+      const { questions, assessment_id } = await api.generateLessonQuiz(currentLesson.lesson_id, questionCount, difficulty, {
+        isCurrent: () => get().requestEpoch === epoch,
+        onWait: (quizRetryAt) => { if (get().requestEpoch === epoch) set({ quizRetryAt }) },
+      })
       if (get().requestEpoch !== epoch) return
       set({ quiz: questions[0], questions, status: 'ready', assessmentId: assessment_id || null })
     } catch (error) {
@@ -189,7 +194,10 @@ export const useQuizStore = create<QuizState>((set, get) => ({
     const epoch = get().requestEpoch + 1
     set({ status: 'generating', error: null, requestEpoch: epoch, lessonView: 'quiz' })
     try {
-      const batch = await api.practiceWeakConcepts(assessmentId, 5, difficulty)
+      const batch = await api.practiceWeakConcepts(assessmentId, 5, difficulty, {
+        isCurrent: () => get().requestEpoch === epoch,
+        onWait: (quizRetryAt) => { if (get().requestEpoch === epoch) set({ quizRetryAt }) },
+      })
       if (get().requestEpoch !== epoch) return
       set({ ...emptyQuizState, questions: batch.questions, quiz: batch.questions[0],
         assessmentId: batch.assessment_id || null, status: 'ready' })

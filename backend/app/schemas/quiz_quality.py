@@ -1,10 +1,18 @@
 import re
 import unicodedata
 from collections import Counter
+from copy import deepcopy
 from functools import lru_cache
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, StringConstraints, ValidationInfo, create_model, model_validator
+from pydantic import (
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    create_model,
+    field_validator,
+    model_validator,
+)
 
 from app.schemas.quiz import MAX_QUESTION_COUNT, Difficulty, StrictModel
 
@@ -63,7 +71,7 @@ class ContentAnalysisSchema(StrictModel):
     definitions: list[Short] = Field(max_length=8)
     relationships: list[Short] = Field(max_length=8)
     processes: list[Short] = Field(max_length=8)
-    misconceptions: list[Short] = Field(max_length=8)
+    misconceptions: list[Short] = Field(max_length=20)
     comparisons: list[Short] = Field(default_factory=list, max_length=8)
     applications: list[Short] = Field(default_factory=list, max_length=8)
     unresolved_claims: list[Short] = Field(default_factory=list, max_length=8)
@@ -115,8 +123,18 @@ class DraftBody(AnswerContent):
     question_type: QuestionType
 
 
+class PlannedOption(DraftOption):
+    misconception: Short | None = Field(
+        description="A concrete misconception for every wrong option; null for the correct option."
+    )
+    selection_reason: Short | None = Field(
+        description="Why a learner might choose a wrong option; null for the correct option."
+    )
+
+
 class PlannedDraft(AnswerContent):
     plan_id: int = Field(ge=1, le=MAX_QUESTION_COUNT)
+    options: list[PlannedOption] = Field(min_length=4, max_length=4)
 
     @model_validator(mode="after")
     def plan_and_distractors(self, info: ValidationInfo) -> Self:
@@ -251,7 +269,7 @@ class OptionCheck(StrictModel):
     verdict: Literal["entailed", "contradicted", "underdetermined"]
     reason: Short
     evidence_quote: Quote | None
-    missing_assumptions: list[Short] = Field(max_length=3)
+    missing_assumptions: list[Short] = Field(max_length=8)
 
     @model_validator(mode="after")
     def check_evidence(self, info: ValidationInfo) -> Self:
@@ -367,6 +385,85 @@ class AssessmentBlueprint(ContentAnalysisSchema):
             }:
                 raise ValueError("Target only the weak concepts supplied by the application")
         return self
+
+
+class IndexedConcept(StrictModel):
+    name: Short
+    objective: Short
+    evidence_id: int = Field(ge=1)
+    importance: int = Field(default=3, ge=1, le=5)
+    role: Literal["core", "supporting"] = "core"
+
+
+class _IndexedPlan(StrictModel):
+    @field_validator("question_type", mode="before", check_fields=False)
+    @classmethod
+    def category_label(cls, value):
+        aliases = {
+            "understand": "conceptual",
+            "understanding": "conceptual",
+            "conceptual_understanding": "conceptual",
+            "apply": "application",
+            "analysis": "application",
+            "analyze": "application",
+            "cause_and_effect": "cause_effect",
+            "cause-and-effect": "cause_effect",
+            "cause/effect": "cause_effect",
+            "compare": "comparison",
+            "remember": "recall",
+            "remembering": "recall",
+            "sequencing": "process",
+        }
+        return aliases.get(value, value) if isinstance(value, str) else value
+
+
+IndexedPlan = create_model(
+    "IndexedPlan",
+    __base__=_IndexedPlan,
+    **{
+        name: (field.annotation, deepcopy(field))
+        for name, field in PlannedQuestion.model_fields.items()
+        if name != "evidence_ids"
+    },
+    supporting_concept_ids=(list[ConceptId], Field(default_factory=list, max_length=2)),
+)
+
+
+class _EvidenceBlueprint(StrictModel):
+    def hydrate(self, context):
+        data = self.model_dump()
+        passages = context.get("passages", [])
+        concepts = []
+        for item in data["concepts"]:
+            index = item.pop("evidence_id")
+            if not 1 <= index <= len(passages):
+                raise ValueError("Use an evidence passage ID supplied by the application")
+            concepts.append({**item, "evidence": passages[index - 1]})
+        data["concepts"] = concepts
+        for plan in data["planned_questions"]:
+            supporting = plan.pop("supporting_concept_ids")
+            plan["evidence_ids"] = list(dict.fromkeys([plan["concept_id"], *supporting]))
+        return AssessmentBlueprint.model_validate(data, context=context)
+
+    @model_validator(mode="after")
+    def validate_references(self, info: ValidationInfo) -> Self:
+        self.hydrate(info.context or {})
+        return self
+
+
+# Same blueprint contract, but the provider selects exact passages by ID rather
+# than copying/paraphrasing quotes. The hydrated model retains all prior checks.
+EvidenceBlueprint = create_model(
+    "EvidenceBlueprint",
+    __base__=_EvidenceBlueprint,
+    **{
+        name: (field.annotation, deepcopy(field))
+        for name, field in AssessmentBlueprint.model_fields.items()
+        if name not in {"concepts", "planned_questions"}
+    },
+    concepts=(list[IndexedConcept], Field(max_length=12)),
+    planned_questions=(list[IndexedPlan], Field(max_length=MAX_QUESTION_COUNT)),
+)
 
 
 class FeedbackReviewSchema(StrictModel):

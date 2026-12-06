@@ -5,7 +5,7 @@ import type { GenerateLessonRequest, LessonResponse } from '../types/lesson'
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001').replace(/\/$/, '')
 
 export class ApiRequestError extends Error {
-  constructor(message: string, public code: string, public status: number) {
+  constructor(message: string, public code: string, public status: number, public retryAfterSeconds: number | null = null) {
     super(message)
     this.name = 'ApiRequestError'
   }
@@ -26,7 +26,10 @@ async function request(path: string, body: unknown, timeoutMs = 60000, method = 
       const code = isApiError(data) ? data.error.code : 'request_failed'
       // Only display messages from the application's known structured error contract.
       const message = isApiError(data) ? data.error.message : 'The request failed. Please try again.'
-      throw new ApiRequestError(message, code, response.status)
+      const retryHeader = response.headers?.get('Retry-After')
+      const retry = retryHeader ? Number(retryHeader) : NaN
+      throw new ApiRequestError(message, code, response.status,
+        Number.isFinite(retry) && retry >= 0 && retry <= 86400 ? retry : null)
     }
     return data
   } catch (error) {
@@ -37,6 +40,31 @@ async function request(path: string, body: unknown, timeoutMs = 60000, method = 
     throw new ApiRequestError('Cannot reach the server. Check your connection and try again.', 'network', 0)
   } finally {
     clearTimeout(timer)
+  }
+}
+
+export interface QuizRecovery {
+  isCurrent?: () => boolean
+  onWait?: (until: number | null) => void
+}
+
+async function requestQuiz(path: string, body: unknown, recovery: QuizRecovery = {}): Promise<unknown> {
+  const deadline = Date.now() + 240000
+  for (let attempt = 0; ; attempt++) {
+    if (recovery.isCurrent && !recovery.isCurrent()) throw new ApiRequestError('Quiz request cancelled.', 'cancelled', 0)
+    try {
+      return await request(path, body, Math.max(1, deadline - Date.now()))
+    } catch (error) {
+      const timeout = error instanceof ApiRequestError && error.status === 504 && error.code === 'provider_timeout'
+      const seconds = timeout ? 1 : error instanceof ApiRequestError ? error.retryAfterSeconds : null
+      if (!(error instanceof ApiRequestError) || (!timeout && (error.code !== 'provider_rate_limit' || error.status !== 429))
+        || seconds === null || seconds > 60 || attempt >= 3
+        || Math.max(250, seconds * 1000) + 1000 >= deadline - Date.now()) throw error
+      const wait = Math.max(250, seconds * 1000)
+      recovery.onWait?.(Date.now() + wait)
+      try { await new Promise((resolve) => setTimeout(resolve, wait)) }
+      finally { recovery.onWait?.(null) }
+    }
   }
 }
 
@@ -97,9 +125,9 @@ export async function generateLesson(body: GenerateLessonRequest): Promise<Lesso
   return data as unknown as LessonResponse
 }
 
-export async function generateLessonQuiz(lessonId: string, questionCount: number, difficulty: Difficulty = 'medium'): Promise<QuizSetResponse> {
+export async function generateLessonQuiz(lessonId: string, questionCount: number, difficulty: Difficulty = 'medium', recovery: QuizRecovery = {}): Promise<QuizSetResponse> {
   const body = { question_count: questionCount, ...(difficulty !== 'medium' && { difficulty }) }
-  const data = await request(`/api/lessons/${encodeURIComponent(lessonId)}/quiz`, body, 125000)
+  const data = await requestQuiz(`/api/lessons/${encodeURIComponent(lessonId)}/quiz`, body, recovery)
   if (!isRecord(data) || !Array.isArray(data.questions)
     || data.questions.length !== questionCount || !data.questions.every(isQuestion)
     || new Set(data.questions.map((question) => question.quiz_id)).size !== questionCount) {
@@ -128,8 +156,8 @@ export async function getAssessmentSummary(assessmentId: string): Promise<Assess
   return data as unknown as AssessmentSummary
 }
 
-export async function practiceWeakConcepts(assessmentId: string, count: number, difficulty: Difficulty): Promise<QuizSetResponse> {
-  const data = await request(`/api/quiz/assessments/${encodeURIComponent(assessmentId)}/practice`, { question_count: count, difficulty }, 125000)
+export async function practiceWeakConcepts(assessmentId: string, count: number, difficulty: Difficulty, recovery: QuizRecovery = {}): Promise<QuizSetResponse> {
+  const data = await requestQuiz(`/api/quiz/assessments/${encodeURIComponent(assessmentId)}/practice`, { question_count: count, difficulty }, recovery)
   if (!isRecord(data) || typeof data.assessment_id !== 'string' || !Array.isArray(data.questions)
     || data.questions.length !== count || !data.questions.every(isQuestion)
     || new Set(data.questions.map((item) => item.quiz_id)).size !== count) {

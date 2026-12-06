@@ -76,6 +76,22 @@ def evidence_context(source: str, quotes: list[str]) -> str:
     return "\n\n".join(paragraphs[i] for i in sorted(selected))
 
 
+def source_passages(source: str) -> list[str]:
+    """Partition all notes into exact, bounded source spans; never invent a quotation."""
+    passages = []
+    for paragraph in re.split(r"\n\s*\n", source):
+        remainder = paragraph.strip()
+        while remainder:
+            end = len(remainder) if len(remainder) <= 480 else remainder.rfind(" ", 0, 480)
+            if end <= 0:
+                end = min(480, len(remainder))
+            passages.append(remainder[:end])
+            remainder = remainder[end:].lstrip()
+    # Short fragments stay visible; the existing quote schema prevents using
+    # fewer than 12 characters as independent evidence.
+    return passages
+
+
 def allocate_levels(count: int, weights: list[int]) -> dict[CognitiveLevel, int]:
     """Largest remainder allocation, stable ties favour understanding before recall."""
     exact = [count * value / sum(weights) for value in weights]

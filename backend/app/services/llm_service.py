@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import math
+from copy import deepcopy
 from time import perf_counter
 from typing import Any, TypeVar
 
@@ -25,6 +26,7 @@ from app.schemas.lesson import LessonSchema
 from app.schemas.quiz import Difficulty
 from app.schemas.quiz_quality import QuizDraftBatch
 from app.services.assessment_budget import current_budget
+from app.services.assessment_checkpoint import Checkpoints, current_checkpoint, digest
 from app.services.provider_limits import ProviderWindow, rate_snapshot, seconds
 from app.services.quiz_quality import generate_verified_quiz
 
@@ -55,6 +57,33 @@ def structured_output_error(error: Exception) -> bool:
         "json_generation_failed",
         "tool_use_failed",
     }
+
+
+def validation_hints(error):
+    if not isinstance(error, ValidationError):
+        return [{"constraint": "invalid_json"}]
+    rules = {
+        "Each distractor needs a misconception and selection reason",
+        "Provide one option each for A, B, C and D",
+        "Generate each requested plan exactly once",
+        "Do not repeat plan IDs",
+        "Audit every option exactly once",
+        "Key points must be distinct",
+        "Include a guiding question followed by a substantive explanation",
+        "Address the learner directly using you/your in the explanation",
+    }
+    hints = []
+    for item in error.errors(include_input=False)[:20]:
+        hint = {"field": list(item["loc"]), "constraint": item["type"]}
+        context = item.get("ctx", {})
+        for key in ("min_length", "max_length", "expected", "ge", "le"):
+            if key in context and isinstance(context[key], (int, float, str)):
+                hint[key] = context[key]
+        rule = str(context.get("error", ""))
+        if rule in rules:
+            hint["rule"] = rule
+        hints.append(hint)
+    return hints
 
 
 def log_parse_error(stage: str, error: Exception) -> None:
@@ -143,6 +172,7 @@ class LLMService:
         self.settings = settings
         self.configuration_valid = configuration_valid
         self._windows: dict[str, ProviderWindow] = {}
+        self.checkpoints = Checkpoints(ttl=settings.quiz_ttl_seconds)
 
     def check_configuration(self) -> None:
         if (
@@ -224,6 +254,25 @@ class LLMService:
             if stage in {"review", "feedback_review"}
             else self.settings.groq_model
         )
+        checkpoint = current_checkpoint.get() if stage else None
+        cache_key = (
+            digest(
+                [
+                    model,
+                    response_model.model_json_schema(),
+                    system_prompt,
+                    user_content,
+                    context,
+                    max_tokens,
+                    temperature,
+                ]
+            )
+            if checkpoint
+            else None
+        )
+        if checkpoint and cache_key in checkpoint.responses:
+            logger.info("quiz_stage resumed stage=%s", stage)
+            return checkpoint.responses[cache_key].model_copy(deep=True)
         start = perf_counter()
         usage = None
         window = self._windows.setdefault(model, ProviderWindow())
@@ -247,13 +296,25 @@ class LLMService:
                 / 4
             )
             delay = window.wait(estimate)
-            if delay > self.settings.provider_max_wait_seconds - wait_used:
+            available_wait = max(0, self.settings.provider_max_wait_seconds - wait_used)
+            cooldown = window.wait()
+            if cooldown > available_wait:
+                limit_message = (
+                    "The AI service daily token limit has been reached."
+                    if window.kind == "tokens_per_day"
+                    else "The AI service daily request limit has been reached."
+                    if window.kind == "requests_per_day"
+                    else "The AI service is rate limited."
+                )
                 raise AppError(
                     429,
                     "provider_rate_limit",
-                    f"The AI service is rate limited. Try again in {math.ceil(delay)} seconds.",
-                    math.ceil(delay),
+                    f"{limit_message} Try again in {math.ceil(cooldown)} seconds.",
+                    math.ceil(cooldown),
                 )
+            # Character counts are only estimates. They may pace a request, but
+            # must not fabricate a 429 without an actual provider cooldown.
+            delay = min(delay, available_wait)
             if delay:
                 logger.info(
                     "provider_pacing stage=%s kind=%s wait_seconds=%.2f", stage, window.kind, delay
@@ -310,20 +371,16 @@ class LLMService:
                         ],
                         temperature=temperature,
                         max_tokens=min(max_tokens, self.settings.assessment_max_output_tokens),
-                        max_retries=self.settings.provider_validation_retries,
+                        max_retries=0,
                         context=context,
                         **provider_options,
                     )
                     client.on(
                         "parse:error", lambda error, **_: log_parse_error(stage or artifact, error)
                     )
-                    for attempt in range(
-                        max(
-                            self.settings.provider_rate_retries,
-                            self.settings.provider_validation_retries,
-                        )
-                        + 1
-                    ):
+                    original_messages = deepcopy(parameters["messages"])
+                    validation_retries = rate_retries = 0
+                    while True:
                         try:
                             if stage is None:
                                 parsed = await client.chat.completions.create(**parameters)
@@ -335,31 +392,45 @@ class LLMService:
                                 ) = await client.chat.completions.create_with_completion(
                                     **parameters
                                 )
-                        except (APIStatusError, InstructorRetryException) as exc:
+                        except (
+                            APIStatusError,
+                            InstructorRetryException,
+                            ValidationError,
+                            json.JSONDecodeError,
+                        ) as exc:
                             cause = (
                                 retry_cause(exc)
                                 if isinstance(exc, InstructorRetryException)
                                 else exc
                             )
-                            if structured_output_error(cause):
-                                if attempt >= self.settings.provider_validation_retries:
+                            structural = isinstance(cause, (ValidationError, json.JSONDecodeError))
+                            if structured_output_error(cause) or structural:
+                                if validation_retries >= self.settings.provider_validation_retries:
                                     raise
+                                validation_retries += 1
+                                if structural:
+                                    issues = validation_hints(cause)
+                                    parameters["messages"] = deepcopy(original_messages)
+                                    parameters["messages"][0]["content"] += (
+                                        "\nReturn the complete required structure, correcting "
+                                        "these validation constraints: " + json.dumps(issues)
+                                    )
                                 logger.info(
                                     "provider_output_retry stage=%s attempt=%d",
                                     stage or artifact,
-                                    attempt + 1,
+                                    validation_retries,
                                 )
                                 continue
                             delay = (
                                 retry_delay(cause) if isinstance(cause, RateLimitError) else None
                             )
                             if (
-                                attempt >= self.settings.provider_rate_retries
+                                rate_retries >= self.settings.provider_rate_retries
                                 or delay is None
                                 or delay > self.settings.provider_max_wait_seconds - wait_used
                             ):
                                 raise
-                            delay = max(0.25, delay) + 0.1 * attempt
+                            delay = max(0.25, delay) + 0.1 * rate_retries
                             if delay > self.settings.provider_max_wait_seconds - wait_used:
                                 raise
                             logger.info(
@@ -367,10 +438,13 @@ class LLMService:
                             )
                             await asyncio.sleep(delay)
                             wait_used += delay
+                            rate_retries += 1
                         else:
                             usage = getattr(completion, "usage", None) or getattr(
                                 parsed, "_total_usage", None
                             )
+                            if checkpoint:
+                                checkpoint.responses[cache_key] = parsed.model_copy(deep=True)
                             return parsed
         except InstructorRetryException as exc:
             raise provider_error(retry_cause(exc), artifact) from None

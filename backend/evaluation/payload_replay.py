@@ -41,6 +41,18 @@ async def worker(data):
         )
         result = data["outputs"][index]
         schema_text = body["messages"][0]["content"]
+        if index == 0:
+            notes = json.loads(body["messages"][1]["content"]).get("original_notes")
+            if isinstance(notes, list):
+                for concept in result["concepts"]:
+                    quote = concept.pop("evidence")
+                    concept["evidence_id"] = next(
+                        note["id"] for note in notes if note["text"] == quote
+                    )
+                for plan in result["planned_questions"]:
+                    plan["supporting_concept_ids"] = [
+                        i for i in plan.pop("evidence_ids") if i != plan["concept_id"]
+                    ]
         if index == 2:
             for review, question in zip(
                 result["reviews"],

@@ -34,8 +34,8 @@ current_budget: ContextVar[RequestBudget | None] = ContextVar("assessment_budget
 
 
 @contextmanager
-def assessment_budget(limit: int):
-    budget = RequestBudget(limit)
+def assessment_budget(limit: int, requests: int = 0):
+    budget = RequestBudget(limit, requests=requests)
     token = current_budget.set(budget)
     try:
         yield budget

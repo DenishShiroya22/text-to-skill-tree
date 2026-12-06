@@ -58,7 +58,7 @@ def transport_for(outputs, calls):
     def handler(request):
         body = json.loads(request.content)
         calls.append(body)
-        assert body["response_format"]["type"] == "json_object"
+        assert body.get("tools") or body["response_format"]["type"] == "json_object"
         return httpx.Response(200, json=completion(provider_json(outputs.pop(0), body)))
 
     return handler

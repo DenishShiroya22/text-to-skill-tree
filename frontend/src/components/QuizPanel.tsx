@@ -1,11 +1,20 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuizStore } from '../store/quizStore'
 import { Icon } from './Icon'
 import { AssessmentResults } from './AssessmentResults'
 
+function QuotaWait({ until }: { until: number }) {
+  const [seconds, setSeconds] = useState(() => Math.max(0, Math.ceil((until - Date.now()) / 1000)))
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds(Math.max(0, Math.ceil((until - Date.now()) / 1000))), 1000)
+    return () => clearInterval(timer)
+  }, [until])
+  return <p>The AI service is busy. Continuing automatically in {seconds} seconds…</p>
+}
+
 export function QuizPanel() {
   const { quiz, result, status, selectedOptionId, questions, results, currentQuestionIndex, nextQuestion, previousQuestion, selectOption, submitAnswer, generateLessonQuiz,
-    returnToLesson } = useQuizStore()
+    returnToLesson, quizRetryAt } = useQuizStore()
   const heading = useRef<HTMLHeadingElement>(null)
   const generating = status === 'generating'
   const submitting = status === 'submitting'
@@ -22,8 +31,9 @@ export function QuizPanel() {
     </div>
     {!quiz || generating ? <div className="empty-challenge" role="status">
       <div className={`orbit ${generating ? 'is-generating' : ''}`}><div className="orbit-inner"><Icon name="spark" /></div><span className="orbit-dot" /><span className="orbit-dot second" /></div>
-      <h3>{generating ? 'Preparing quiz…' : 'Couldn’t load the quiz.'}</h3>
-      <p>{generating ? 'Planning questions and checking their answers and explanations. This may take a moment.' : 'Return to the lesson and try again.'}</p>
+      <h3>{generating ? (quizRetryAt ? 'Waiting to continue…' : 'Preparing quiz…') : 'Couldn’t load the quiz.'}</h3>
+      {generating && quizRetryAt ? <QuotaWait key={quizRetryAt} until={quizRetryAt} /> : <p>{generating ? 'Planning questions and checking their answers and explanations. This may take a moment.' : 'Try again to continue preparing your quiz.'}</p>}
+      {!generating && <button className="secondary-button" type="button" onClick={() => void generateLessonQuiz(true)}>Try quiz again</button>}
     </div> : <div className="quiz-body">
       <div className="quiz-progress-meta"><span className="eyebrow">QUESTION {currentQuestionIndex + 1} OF {questions.length}{quiz.difficulty && <> · {quiz.difficulty.toUpperCase()}</>}</span><span>{answeredCount} answered · {correctCount} correct</span></div>
       <progress className="quiz-progress" value={answeredCount} max={questions.length} aria-label="Questions answered" />

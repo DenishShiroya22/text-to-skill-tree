@@ -1,6 +1,7 @@
 """Exercise the actual SDK and Instructor parser with in-memory HTTP responses."""
 
 import asyncio
+import inspect
 import json
 from unittest.mock import patch
 
@@ -62,12 +63,58 @@ async def run_with_transport(handler, settings=None):
 
 
 def mock_sdk(handler):
+    async def adapted(request):
+        response = handler(request)
+        if inspect.isawaitable(response):
+            response = await response
+        body = json.loads(request.content)
+        try:
+            user_data = json.loads(body["messages"][1]["content"])
+            indexed = isinstance(user_data, dict) and isinstance(
+                user_data.get("original_notes"), list
+            )
+        except ValueError:
+            indexed = False
+        if response.is_success and (body.get("tools") or indexed):
+            result = response.json()
+            name = (
+                body["tools"][0]["function"]["name"] if body.get("tools") else "EvidenceBlueprint"
+            )
+            message = result.get("choices", [{}])[0].get("message", {})
+            if not message.get("tool_calls") and isinstance(message.get("content"), str):
+                content = message["content"]
+                if name == "EvidenceBlueprint":
+                    try:
+                        data = json.loads(content)
+                        passages = json.loads(body["messages"][1]["content"])["original_notes"]
+                        for concept in data.get("concepts", []):
+                            if "evidence" in concept:
+                                quote = concept.pop("evidence")
+                                concept["evidence_id"] = next(
+                                    (item["id"] for item in passages if item["text"] == quote),
+                                    len(passages) + 1,
+                                )
+                        for plan in data.get("planned_questions", []):
+                            if "evidence_ids" in plan:
+                                plan["supporting_concept_ids"] = [
+                                    i for i in plan.pop("evidence_ids") if i != plan["concept_id"]
+                                ]
+                        content = json.dumps(data)
+                    except (ValueError, KeyError, TypeError):
+                        pass
+                return httpx.Response(
+                    response.status_code,
+                    headers=response.headers,
+                    json=completion(content, name if body.get("tools") else None),
+                )
+        return response
+
     def create(**kwargs):
         return AsyncGroq(
             api_key="test-only",
             max_retries=0,
             http_client=httpx.AsyncClient(
-                transport=httpx.MockTransport(handler),
+                transport=httpx.MockTransport(adapted),
                 event_hooks=kwargs["http_client"].event_hooks,
             ),
         )

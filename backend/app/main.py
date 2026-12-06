@@ -26,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
+        expose_headers=["Retry-After"],
     )
     app.state.llm_service = LLMService(settings, configuration_valid)
     app.state.quiz_store = QuizStore(settings.quiz_ttl_seconds, settings.quiz_store_capacity)

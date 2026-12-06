@@ -457,7 +457,9 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, coun
         if stage == 1:
             assert PERSONAS[persona].prompt in body["messages"][0]["content"]
         elif stage == 2:
-            assert json.loads(body["messages"][1]["content"])["original_notes"] == SOURCE
+            assert json.loads(body["messages"][1]["content"])["original_notes"] == [
+                {"id": 1, "text": SOURCE}
+            ]
         else:
             data = json.loads(body["messages"][1]["content"])
             assert data["original_notes"] == SOURCE

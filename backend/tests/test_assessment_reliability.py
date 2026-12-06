@@ -131,6 +131,7 @@ async def test_daily_limit_is_not_retried_and_other_requests_use_cached_cooldown
     assert first.status_code == second.status_code == 429
     assert first.headers["retry-after"] == "504"
     assert "daily token limit" in first.json()["error"]["message"]
+    assert "daily token limit" in second.json()["error"]["message"]
     assert "private" not in first.text + second.text
     assert len(calls) == 1
     assert not app.state.quiz_store._quizzes

@@ -9,8 +9,8 @@ from app.errors import AppError
 from app.personas import PERSONAS, PersonaId
 from app.schemas.quiz import Difficulty
 from app.schemas.quiz_quality import (
-    AssessmentBlueprint,
     ContentAnalysisSchema,
+    EvidenceBlueprint,
     FeedbackReviewSchema,
     PlannedDraftBatch,
     QuizDraft,
@@ -19,10 +19,12 @@ from app.schemas.quiz_quality import (
     counted_model,
 )
 from app.services.assessment_budget import assessment_budget
+from app.services.assessment_checkpoint import current_checkpoint, digest, resume_assessment
 from app.services.assessment_rules import (
     allocate_levels,
     deterministic_issues,
     evidence_context,
+    source_passages,
     stronger_than_evidence,
 )
 
@@ -40,9 +42,13 @@ DIFFICULTIES = (
     "Hard: multi-step diagnosis/relationships under stated assumptions, not verbose recall. "
 )
 ANALYZE = UNTRUSTED + (
-    "Plan distinct objectives across important core/supporting concepts, using exact short "
-    "source quotes as evidence. Respect requested cognitive counts or explain source-based "
-    "adaptation. Remember retrieves a fact; understand explains; apply transfers to a NEW "
+    "Plan distinct objectives across important core/supporting concepts. Select evidence_id "
+    "from the numbered original_notes passages; do not retype quotes. Each plan selects "
+    "a concept_id (1-based position in your concepts). supporting_concept_ids are optional "
+    "OTHER concept positions, not passage IDs; use [] when unnecessary. question_type must be "
+    "conceptual, application, cause_effect, comparison, process or recall. "
+    "Respect counts or explain adaptation. Remember retrieves a fact; understand explains; "
+    "apply transfers to a NEW "
     "situation; analyze integrates/diagnoses. Rank central mechanisms over examples. "
     "Report capacity honestly; do not invent objectives to fill count. Exclude unresolved "
     "contradictions. If cached concepts are provided, reuse verified concepts/evidence and "
@@ -56,6 +62,9 @@ DRAFT = (
     + DIFFICULTIES
     + (
         "Write one question per supplied plan_id; the server attaches its metadata. Use the "
+        "plan's exact objective and cognitive level. Apply requires transferring a rule to a "
+        "NEW situation, not renaming the source's example; analyze requires diagnosing "
+        "interacting factors. Keep every stated condition and uncertainty. Use the "
         "provided evidence and studied scope. Supply all hypothetical assumptions. Every "
         "distractor must be false under the stated conditions, not merely less typical. Avoid "
         "broad 'can/may' distractors that remain possible. Exactly one option must follow from "
@@ -103,6 +112,7 @@ def _json(data: object) -> str:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
 
+@resume_assessment
 async def generate_verified_quiz(
     llm: "LLMService",
     source: str,
@@ -122,7 +132,10 @@ async def generate_verified_quiz(
 
     start = perf_counter()
     try:
-        with assessment_budget(llm.settings.assessment_request_budget) as budget:
+        checkpoint = current_checkpoint.get()
+        with assessment_budget(
+            llm.settings.assessment_request_budget, checkpoint.requests if checkpoint else 0
+        ) as budget:
             try:
                 async with asyncio.timeout(llm.settings.quiz_deadline_seconds):
                     return await _generate(
@@ -137,6 +150,8 @@ async def generate_verified_quiz(
                         cached_analysis,
                     )
             finally:
+                if checkpoint:
+                    checkpoint.requests = budget.requests
                 logger.info(
                     "assessment_usage requests=%d input_tokens=%d output_tokens=%d",
                     budget.requests,
@@ -176,12 +191,22 @@ async def _generate(
     cached_analysis: ContentAnalysisSchema | None,
 ) -> QuizDraftBatch:
     targets = allocate_levels(count, llm.settings.assessment_targets[difficulty])
-    analysis = await llm._create(
-        AssessmentBlueprint,
+    passages = source_passages(source)
+    analysis_context = {
+        "source": source,
+        "passages": passages,
+        "count": count,
+        "focus": focus,
+        "targets": targets,
+    }
+    wire = await llm._create(
+        EvidenceBlueprint,
         ANALYZE,
         _json(
             {
-                "original_notes": source,
+                "original_notes": [
+                    {"id": index, "text": text} for index, text in enumerate(passages, 1)
+                ],
                 "studied_lesson": lesson,
                 "question_count": count,
                 "difficulty": difficulty,
@@ -196,9 +221,10 @@ async def _generate(
             }
         ),
         min(llm.settings.assessment_max_output_tokens, 2000 + count * 190),
-        context={"source": source, "count": count, "focus": focus, "targets": targets},
+        context=analysis_context,
         stage="analysis",
     )
+    analysis = wire.hydrate(analysis_context)
     if not analysis.source_sufficient:
         raise _insufficient_source()
     if analysis.supported_question_count < count:
@@ -268,7 +294,12 @@ async def _generate(
         )
         rejected = sorted(problems)
         data["repair_guidance"] = [
-            {"question": questions[index].question, "repair": problems[index]} for index in rejected
+            {
+                "plan_id": questions[index].plan_id,
+                "question": questions[index].question,
+                "repair": problems[index],
+            }
+            for index in rejected
         ]
         data["accepted_stems"] = [item.question for item in accepted.values()]
         slots = [slots[index] for index in rejected]
@@ -278,6 +309,18 @@ async def _generate(
         "The quiz could not be verified. Try fewer questions, a different difficulty, "
         "or more detailed notes.",
     )
+
+
+def _shuffled_options(question):
+    checkpoint = current_checkpoint.get()
+    key = digest(question.model_dump(mode="json"))
+    order = checkpoint.orders.get(key) if checkpoint else None
+    if order is None:
+        order = list(range(4))
+        secrets.SystemRandom().shuffle(order)
+        if checkpoint:
+            checkpoint.orders[key] = order
+    return [question.options[index] for index in order]
 
 
 async def _audit(
@@ -304,8 +347,7 @@ async def _audit(
     blind_questions = []
     for number, index in enumerate(candidates, 1):
         question = questions[index]
-        shuffled = list(question.options)
-        secrets.SystemRandom().shuffle(shuffled)
+        shuffled = _shuffled_options(question)
         options = []
         for label, option in zip(labels, shuffled, strict=True):
             options.append({"id": label, "text": option.text})
@@ -329,9 +371,7 @@ async def _audit(
                 "accepted_questions": [
                     {
                         "question": q.question,
-                        "options": [
-                            option.text for option in secrets.SystemRandom().sample(q.options, 4)
-                        ],
+                        "options": [option.text for option in _shuffled_options(q)],
                     }
                     for q in accepted
                 ],
