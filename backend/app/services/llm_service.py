@@ -16,7 +16,11 @@ from groq import (
     AuthenticationError,
     RateLimitError,
 )
-from instructor.core.exceptions import InstructorError, InstructorRetryException
+from instructor.core.exceptions import (
+    IncompleteOutputException,
+    InstructorError,
+    InstructorRetryException,
+)
 from pydantic import BaseModel, ValidationError
 
 from app.config import Settings
@@ -26,8 +30,14 @@ from app.schemas.lesson import LessonSchema
 from app.schemas.quiz import Difficulty
 from app.schemas.quiz_quality import QuizDraftBatch
 from app.services.assessment_budget import current_budget
-from app.services.assessment_checkpoint import Checkpoints, current_checkpoint, digest
+from app.services.assessment_checkpoint import (
+    Checkpoints,
+    StructuralRetry,
+    current_checkpoint,
+    digest,
+)
 from app.services.provider_limits import ProviderWindow, rate_snapshot, seconds
+from app.services.provider_schema import provider_model
 from app.services.quiz_quality import generate_verified_quiz
 
 ResponseModel = TypeVar("ResponseModel", bound=BaseModel)
@@ -71,6 +81,29 @@ def validation_hints(error):
         "Key points must be distinct",
         "Include a guiding question followed by a substantive explanation",
         "Address the learner directly using you/your in the explanation",
+        "Each evidence quote must be copied verbatim from the original source",
+        "Usable sources require at least one concept with a learning objective",
+        "Concepts and objectives must be distinct",
+        "Options must be distinct and cannot use all/none of the above",
+        "Use a plan requested by the application",
+        "Use only the numbered concepts supplied in the analysis",
+        "Do not repeat evidence IDs",
+        "Use the requested plan and its concept",
+        "Follow the plan's category and evidence references",
+        "Questions must have distinct wording",
+        "Entailed options require exact source evidence and no missing assumptions",
+        "Do not repeat option IDs",
+        "Explain what to fix when the question fails",
+        "Review each question number exactly once",
+        "Unsupported answers or feedback require repair",
+        "Plan exactly the requested number of meaningful questions",
+        "Explain why the source cannot support the target cognitive allocation",
+        "Number plans consecutively without repeats",
+        "Plan references an unknown concept or evidence",
+        "Plan evidence IDs must be unique",
+        "Do not plan multiple questions on the same learning objective",
+        "Target only the weak concepts supplied by the application",
+        "Use an evidence passage ID supplied by the application",
     }
     hints = []
     for item in error.errors(include_input=False)[:20]:
@@ -124,6 +157,19 @@ def provider_error(exc: Exception, artifact: str = "quiz") -> AppError:
         snapshot = rate_snapshot(exc.response.headers, exc.body)
         delay = snapshot.get("retry_after_seconds")
         kind = snapshot["kind"]
+        if kind == "tokens_per_minute" and snapshot.get("requested", 0) > snapshot.get(
+            "limit", float("inf")
+        ):
+            return AppError(
+                422,
+                "assessment_request_too_large",
+                f"This {artifact} exceeds the AI service's request allowance. "
+                + (
+                    "Use shorter notes or a model with a larger allowance."
+                    if artifact == "lesson"
+                    else "Choose fewer questions or shorter notes."
+                ),
+            )
         message = (
             "The AI service daily token limit has been reached."
             if kind == "tokens_per_day"
@@ -144,6 +190,10 @@ def provider_error(exc: Exception, artifact: str = "quiz") -> AppError:
         )
     if isinstance(exc, APIConnectionError):
         return AppError(503, "provider_unavailable", "The AI service is temporarily unreachable.")
+    if isinstance(exc, IncompleteOutputException):
+        return AppError(
+            502, "provider_output_truncated", "The AI response was cut short. Please try again."
+        )
     if isinstance(exc, APIStatusError):
         body = exc.body
         details = body.get("error", body) if isinstance(body, dict) else {}
@@ -202,8 +252,11 @@ class LLMService:
             "Identify the main idea, preserve definitions, and teach concise factual explanations. "
             "Every factual claim and takeaway must be supported by the source, even if outside "
             "background facts would also be scientifically correct. Do not introduce broader "
-            "applications or background claims absent from the source. Analogies must be clearly "
-            "hypothetical and must not add new facts about the topic. "
+            "applications or background claims absent from the source. Preserve may/can and "
+            "no-guarantee qualifications in explanations, takeaways AND examples. Removing one "
+            "failure or taking smaller steps does not ensure success or eventual arrival. "
+            "Analogies must be clearly hypothetical, preserve this uncertainty and must not "
+            "add new facts about the topic. Avoid hyperbole such as 'takes forever'. "
             "Paraphrase the source. Adapt the explanation itself, not just examples. "
             "Use 3–5 distinct key points and one relevant, clearly illustrative example. "
             "Return the structured LessonSchema response. Set source_sufficient false for "
@@ -277,6 +330,7 @@ class LLMService:
         usage = None
         window = self._windows.setdefault(model, ProviderWindow())
         wait_used = 0.0
+        last_prompt_tokens = 0
 
         async def before_request(request):
             nonlocal wait_used
@@ -295,7 +349,10 @@ class LLMService:
                 )
                 / 4
             )
-            delay = window.wait(estimate)
+            # Groq admits a request using prompt tokens plus its reserved output.
+            # Estimates only pace requests; an actual provider cooldown is still
+            # required before returning a local rate-limit error.
+            delay = window.wait(estimate + payload.get("max_tokens", 0))
             available_wait = max(0, self.settings.provider_max_wait_seconds - wait_used)
             cooldown = window.wait()
             if cooldown > available_wait:
@@ -326,11 +383,14 @@ class LLMService:
                 await budget.request(request)
 
         async def after_response(response):
+            nonlocal last_prompt_tokens
             await response.aread()
             try:
                 body = response.json()
             except ValueError:
                 body = {}
+            if response.is_success and isinstance(body, dict):
+                last_prompt_tokens = (body.get("usage") or {}).get("prompt_tokens") or 0
             snapshot = rate_snapshot(response.headers, body)
             window.observe(response.status_code, snapshot)
             if response.status_code == 429:
@@ -360,11 +420,13 @@ class LLMService:
                         mode=instructor.Mode.TOOLS if native_lesson else instructor.Mode.JSON,
                     )
                     provider_options = (
-                        {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss-") else {}
+                        {"reasoning_effort": "medium" if stage == "draft" else "low"}
+                        if model.startswith("openai/gpt-oss-")
+                        else {}
                     )
                     parameters = dict(
                         model=model,
-                        response_model=response_model,
+                        response_model=provider_model(response_model),
                         messages=[
                             {"role": "system", "content": system_prompt},
                             {"role": "user", "content": user_content},
@@ -379,7 +441,25 @@ class LLMService:
                         "parse:error", lambda error, **_: log_parse_error(stage or artifact, error)
                     )
                     original_messages = deepcopy(parameters["messages"])
-                    validation_retries = rate_retries = 0
+                    structural_retry = (
+                        checkpoint.retries.setdefault(cache_key, StructuralRetry())
+                        if checkpoint
+                        else StructuralRetry()
+                    )
+
+                    def restore_correction():
+                        parameters["messages"] = deepcopy(original_messages)
+                        if structural_retry.max_tokens is not None:
+                            parameters["max_tokens"] = structural_retry.max_tokens
+                        if structural_retry.hints is not None:
+                            parameters["messages"][0]["content"] += (
+                                "\nReturn the complete required structure, correcting "
+                                "these validation constraints: "
+                                + json.dumps(structural_retry.hints)
+                            )
+
+                    restore_correction()
+                    rate_retries = 0
                     while True:
                         try:
                             if stage is None:
@@ -395,6 +475,7 @@ class LLMService:
                         except (
                             APIStatusError,
                             InstructorRetryException,
+                            IncompleteOutputException,
                             ValidationError,
                             json.JSONDecodeError,
                         ) as exc:
@@ -404,23 +485,40 @@ class LLMService:
                                 else exc
                             )
                             structural = isinstance(cause, (ValidationError, json.JSONDecodeError))
-                            if structured_output_error(cause) or structural:
-                                if validation_retries >= self.settings.provider_validation_retries:
+                            truncated = isinstance(cause, IncompleteOutputException)
+                            if structured_output_error(cause) or structural or truncated:
+                                if (
+                                    structural_retry.attempts
+                                    >= self.settings.provider_validation_retries
+                                ):
                                     raise
-                                validation_retries += 1
+                                structural_retry.attempts += 1
+                                if truncated:
+                                    ceiling = self.settings.assessment_max_output_tokens
+                                    if window.token_limit and last_prompt_tokens:
+                                        ceiling = min(
+                                            ceiling,
+                                            int(window.token_limit) - last_prompt_tokens - 256,
+                                        )
+                                    increased = min(parameters["max_tokens"] + 2048, ceiling)
+                                    if increased <= parameters["max_tokens"]:
+                                        raise
+                                    structural_retry.max_tokens = increased
                                 if structural:
-                                    issues = validation_hints(cause)
-                                    parameters["messages"] = deepcopy(original_messages)
-                                    parameters["messages"][0]["content"] += (
-                                        "\nReturn the complete required structure, correcting "
-                                        "these validation constraints: " + json.dumps(issues)
-                                    )
+                                    structural_retry.hints = validation_hints(cause)
+                                restore_correction()
                                 logger.info(
                                     "provider_output_retry stage=%s attempt=%d",
                                     stage or artifact,
-                                    validation_retries,
+                                    structural_retry.attempts,
                                 )
                                 continue
+                            if (
+                                isinstance(cause, RateLimitError)
+                                and provider_error(cause, artifact).code
+                                == "assessment_request_too_large"
+                            ):
+                                raise provider_error(cause, artifact) from None
                             delay = (
                                 retry_delay(cause) if isinstance(cause, RateLimitError) else None
                             )
@@ -445,6 +543,7 @@ class LLMService:
                             )
                             if checkpoint:
                                 checkpoint.responses[cache_key] = parsed.model_copy(deep=True)
+                                checkpoint.retries.pop(cache_key, None)
                             return parsed
         except InstructorRetryException as exc:
             raise provider_error(retry_cause(exc), artifact) from None

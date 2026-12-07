@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     )
 
     groq_api_key: SecretStr = SecretStr("")
-    groq_model: str = "openai/gpt-oss-20b"
+    groq_model: str = "openai/gpt-oss-120b"
     frontend_origin: str = "http://localhost:5173"
     quiz_ttl_seconds: int = Field(default=1800, ge=1, le=86400)
     quiz_store_capacity: int = Field(default=1000, ge=1, le=10000)
@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     provider_validation_retries: int = Field(default=1, ge=0, le=2)
     provider_rate_retries: int = Field(default=2, ge=0, le=2)
     provider_max_wait_seconds: float = Field(default=20, ge=0, le=30)
-    assessment_max_attempts: int = Field(default=2, ge=1, le=3)
-    assessment_repair_rounds: int = Field(default=1, ge=0, le=2)
+    assessment_max_attempts: int = Field(default=3, ge=1, le=3)
+    assessment_repair_rounds: int = Field(default=2, ge=0, le=2)
     assessment_request_budget: int = Field(default=24, ge=4, le=40)
     assessment_max_output_tokens: int = Field(default=14000, ge=1000, le=20000)
     assessment_quality_threshold: float = Field(default=80, ge=0, le=100)

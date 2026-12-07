@@ -8,6 +8,8 @@ Text to Skill Tree is the foundation of a gamified AI learning platform: a long-
 
 **Phase 2.6 reliability update:** explicit per-option source support checks, unsupported-certainty rejection, shared provider cooldowns and smaller repeated inputs are implemented. Daily token exhaustion blocked live acceptance; see [the diagnosis and measured results](backend/evaluation/PHASE26_RESULTS.md). Phase 3 remains deferred.
 
+**Website inspection, 2026-12-07:** structured-output recovery, source evidence IDs, rubric calibration, two selective repair rounds and temporary-connection recovery are implemented. The default Groq model is now `openai/gpt-oss-120b`. All 317 backend and 65 frontend tests pass; the latest live run still did not publish a complete quiz before a connection failure and subsequent daily-quota exhaustion. See [the inspection record](backend/evaluation/WEBSITE_INSPECTION_2026-12-07.md).
+
 Paste educational text or Markdown, choose a tutor, read your lesson, then choose **5–20 questions** and a difficulty and work through a quiz based on that lesson. Questions come from Groq through Instructor; The backend checks the exact question count, evidence from your notes, whether there is one defensible answer, and the explanations. Answer verification happens entirely on the backend.
 
 ## Current implementation
@@ -50,9 +52,9 @@ flowchart TD
 
 The normal path still uses four structured LLM stages: combined analysis/planning, drafting, blind review, and feedback review. The draft references plan IDs; the server attaches concept, difficulty, cognitive and evidence metadata. Each distractor carries a misconception, why a learner might select it, and why it is wrong. Blind review receives the original notes, question and freshly shuffled/relabelled options, never the proposed key, option rationales or expected inference. It checks plausible alternative interpretations, unsupported assumptions, repeated objectives, weak distractors and cross-question clues. Similar-wording and purpose/control paraphrase checks run before inference. Semantic redundancy still depends on the reviewer.
 
-Blind review must now classify all options as entailed, contradicted or underdetermined, with exact source evidence for an entailed answer and explicit missing assumptions. Underdetermined alternatives reject the question even with high rubric scores. A conservative language check requests repair when certainty in a key or feedback exceeds its evidence. Feedback review rechecks the provisional key. These safeguards are tested, but general live accuracy remains unverified.
+Blind review must now classify all options as entailed, contradicted or underdetermined, with exact source evidence for an entailed answer and explicit missing assumptions. Underdetermined alternatives reject general questions even with high rubric scores. For an explicit source-support selection task, an unestablished alternative fails that selection criterion; the key still needs exact evidence and must be the only entailed answer. A conservative language check requests repair when certainty in a key or feedback exceeds its evidence. Feedback review rechecks the provisional key. These safeguards are tested, but general live accuracy remains unverified.
 
-Planning and blind review retain the full notes. Drafting and feedback use complete evidence paragraphs/neighbours for long notes, preserving explicit qualifications elsewhere and falling back to full notes when necessary. Cached concepts are reused for remediation, and accepted questions remain preserved across repairs. The normal four-call structure is unchanged.
+Planning and blind review retain the full notes. Drafting and feedback use complete evidence paragraphs/neighbours for long notes, preserving explicit qualifications elsewhere and falling back to full notes when necessary. Cached concepts are reused for remediation, and accepted questions remain preserved across repairs. The normal four-stage structure is unchanged; selective repairs add bounded drafting and review calls.
 
 The 0–5 rubric weights correctness 20%, grounding 15%, distractors 20%, cognitive alignment 15%, difficulty alignment 10%, clarity 10% and educational value 10%. Defaults require at least 80/100, correctness 5/5, grounding 5/5 and distractors 4/5. Key disagreement, ambiguity, unsupported claims, cognitive/difficulty mismatch or other explicit critical issues reject a question regardless of its total. These thresholds are engineering heuristics, not validated psychometric scores. The default same-model solver can share errors with the writer; an optional second Groq model is configurable.
 
@@ -64,13 +66,13 @@ Existing environment files continue to work; do not overwrite a configured `.env
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `GROQ_MODEL` | `openai/gpt-oss-20b` | Existing generation model |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Generation and review model; configurable for your Groq account |
 | `GROQ_VERIFIER_MODEL` | blank | Optional Groq model for both review stages |
 | `PROVIDER_VALIDATION_RETRIES` | 1 | Structural retries after the initial Instructor attempt |
 | `PROVIDER_RATE_RETRIES` | 2 | Maximum bounded rate-limit retries per stage |
 | `PROVIDER_MAX_WAIT_SECONDS` | 20 | Cumulative rate/pacing wait ceiling per stage |
-| `ASSESSMENT_MAX_ATTEMPTS` | 2 | Initial draft plus any repair drafts |
-| `ASSESSMENT_REPAIR_ROUNDS` | 1 | Maximum selective repair rounds |
+| `ASSESSMENT_MAX_ATTEMPTS` | 3 | Initial draft plus any repair drafts |
+| `ASSESSMENT_REPAIR_ROUNDS` | 2 | Maximum selective repair rounds |
 | `ASSESSMENT_REQUEST_BUDGET` | 24 | Actual HTTP requests, including retries |
 | `ASSESSMENT_MAX_OUTPUT_TOKENS` | 14000 | Per-call output ceiling |
 | `ASSESSMENT_QUALITY_THRESHOLD` | 80 | Weighted acceptance threshold |
@@ -219,7 +221,7 @@ Edit `backend/.env` and add your own Groq key. Do not put it in a Vite environme
 
 ```dotenv
 GROQ_API_KEY=your-own-key
-GROQ_MODEL=openai/gpt-oss-20b
+GROQ_MODEL=openai/gpt-oss-120b
 FRONTEND_ORIGIN=http://localhost:5173
 QUIZ_TTL_SECONDS=1800
 QUIZ_STORE_CAPACITY=1000
@@ -259,21 +261,25 @@ The backend defaults documented here use port 8001 to avoid conflicting with oth
 
 ### AI provider configuration
 
-The selected default, `openai/gpt-oss-20b`, is listed in [Groq's supported models](https://console.groq.com/docs/models). Access can depend on your account and model permissions. Set `GROQ_MODEL` to an available JSON-capable Groq text model if your account requires a different model.
+The selected default, `openai/gpt-oss-120b`, is listed in [Groq's supported models](https://console.groq.com/docs/models). Access can depend on your account and model permissions. Set `GROQ_MODEL` to an available JSON-capable Groq text model if your account requires a different model.
 
 Every model call uses Instructor and a Pydantic schema. Lessons on the configured GPT-OSS models use typed tool-call output; quiz stages retain JSON mode. Quiz generation analyzes the full original notes and validates its evidence quotes against them. The drafter references validated plans, so the server can attach the exact objective and quotes without asking the model to retype them. A separate blind solver checks the questions and options, followed by an audit of the feedback. Code checks the count, evidence references, duplicate wording, option IDs, and review coverage. One repair pass replaces only rejected questions. The server stores the batch only after all items pass. See [the live comparison and evaluation procedure](backend/evaluation/README.md).
 
-Each Groq request has a 20-second timeout and each stage is bounded by `GENERATION_DEADLINE_SECONDS` (45 seconds by default). Each complete quiz API attempt is limited by `QUIZ_DEADLINE_SECONDS` (90 seconds by default). Lesson quizzes and weak-topic practice allow four minutes overall in the browser, including at most three resumptions after explicit short provider cooldowns (60 seconds or less) or provider timeouts. A countdown uses the exposed `Retry-After` header. Longer/unknown limits stop automatic recovery; **Try quiz again** can resume without regenerating the lesson. Changing the source or tutor cancels delayed retries. The direct-source compatibility API keeps its 125-second browser timeout.
+Each Groq request has a 20-second timeout and each stage is bounded by `GENERATION_DEADLINE_SECONDS` (45 seconds by default). Each complete quiz API attempt is limited by `QUIZ_DEADLINE_SECONDS` (90 seconds by default). Lesson quizzes and weak-topic practice allow six minutes overall in the browser, including at most six resumptions after explicit short provider cooldowns (60 seconds or less) or provider timeouts. Known temporary provider outages also resume with bounded 3–15 second backoff. A countdown uses the exposed `Retry-After` header. Longer/unknown limits stop automatic recovery; **Try quiz again** can resume without regenerating the lesson. Changing the source or tutor cancels delayed retries. The direct-source compatibility API keeps its 125-second browser timeout.
 
-Interrupted assessments retain only validated stage outputs and their blind-review option order in private, process-local checkpoints (at most 32, using `QUIZ_TTL_SECONDS`, default 30 minutes). Identical inputs resume completed stages; changed notes, lesson, persona, count, difficulty or practice context use separate checkpoints. The HTTP request budget remains cumulative across resumptions. Success and nonrecoverable errors discard the checkpoint; restarting clears all checkpoints. Expired entries are cleaned on the next lookup. Checkpoints can retain source-derived content in memory until cleanup, and are neither persistent nor shared across workers.
+Interrupted assessments retain only validated stage outputs and their blind-review option order in private, process-local checkpoints (at most 32, using `QUIZ_TTL_SECONDS`, default 30 minutes). Identical inputs resume completed stages; changed notes, lesson, persona, count, difficulty or practice context use separate checkpoints. The HTTP request budget remains cumulative across resumptions. Actual rate limits, provider timeouts and temporary provider outages preserve progress. Success and nonrecoverable errors discard the checkpoint; restarting clears all checkpoints. Expired entries are cleaned on the next lookup. Checkpoints can retain source-derived content in memory until cleanup, and are neither persistent nor shared across workers.
 
 The SDK's automatic retries are disabled. Instructor/Pydantic validation remains mandatory; structural retries use compact field/constraint hints rather than replaying the full rejected output. The validation retry count is configurable (one by default), and recognized provider JSON/tool-generation failures use that same bound. Planning selects numbered passages from the full original notes; the server attaches their exact source text and validates the original blueprint constraints. Category aliases normalize labels only; independent cognitive and factual review still applies. Lessons and quizzes share bounded rate retries, a cumulative wait ceiling and model cooldowns. Token estimates can pace requests but cannot create rate-limit errors without an actual provider cooldown. Authentication/configuration errors are not retried as malformed output. Stage logs contain elapsed time and token counts without notes or answer text.
+
+Review stages also select numbered source sentences; the server resolves these to exact quotes before normal Pydantic checks. Provider schemas inline nested definitions and omit redundant field-title metadata without removing constraints. A failed structural correction and its retry count survive cooldowns. Truncated output gets one larger retry within the same validation-retry bound, global output ceiling and known provider token allowance. Pacing includes reserved output tokens; requests that the provider reports as larger than its entire minute bucket stop with an actionable 422 rather than an impossible retry loop. Larger quizzes remain subject to source coverage and provider allowances.
+
+Generated questions explicitly ask for an answer supported by the notes. An unestablished alternative is not a second supported answer in that task; general questions still reject underdetermined alternatives. The designated answer always needs exact source evidence, no missing assumptions and one defensible key. Unsupported or stronger claims, cognitive mismatches, difficulty mismatches and low quality scores still block publication. Negative or inconsistent audit judgments are rejected per question rather than retried merely to obtain repair prose. Recall warm-ups in mixed quizzes are honestly labeled/audited as Easy; other items retain their requested difficulty. Drafting uses medium reasoning on GPT-OSS models; review and other stages use low reasoning. The reviewer describes the task operation before classifying it, with explicit field-level definitions and bounded output allowances. Blind review receives original notes and rubric targets to evaluate independently, while the generated lesson, answer key, rationales and writer confidence are withheld. Rubric targets are assessment criteria, never factual evidence or proof that a question matches them.
 
 Without a key, `/api/health` still works and quiz generation returns a clear 503 configuration error. Provider failures never produce a fabricated quiz.
 
 ### Persona and lesson configuration
 
-After starting both apps, select **Learn with a tutor**, choose a style, enter educational source material and click **Start Learning**. Select **Quiz practice** to return to the unchanged 5–20-question mode.
+After starting both apps, paste educational notes, choose a tutor and click **Start Learning**. In the lesson, choose 5–20 questions and a difficulty, then click **Take Quiz**.
 
 The authoritative persona registry is `backend/app/personas.py`. Each immutable entry has an ID, display name, description, system instructions and tone rules. API validation accepts only the two predefined IDs; arbitrary client-supplied system prompts are rejected. Frontend display metadata and matching TypeScript IDs are in `frontend/src/types/lesson.ts`. Update both sides and tests when deliberately adding an approved persona.
 

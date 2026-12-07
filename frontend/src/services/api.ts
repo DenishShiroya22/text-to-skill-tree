@@ -49,16 +49,17 @@ export interface QuizRecovery {
 }
 
 async function requestQuiz(path: string, body: unknown, recovery: QuizRecovery = {}): Promise<unknown> {
-  const deadline = Date.now() + 240000
+  const deadline = Date.now() + 360000
   for (let attempt = 0; ; attempt++) {
     if (recovery.isCurrent && !recovery.isCurrent()) throw new ApiRequestError('Quiz request cancelled.', 'cancelled', 0)
     try {
       return await request(path, body, Math.max(1, deadline - Date.now()))
     } catch (error) {
       const timeout = error instanceof ApiRequestError && error.status === 504 && error.code === 'provider_timeout'
-      const seconds = timeout ? 1 : error instanceof ApiRequestError ? error.retryAfterSeconds : null
-      if (!(error instanceof ApiRequestError) || (!timeout && (error.code !== 'provider_rate_limit' || error.status !== 429))
-        || seconds === null || seconds > 60 || attempt >= 3
+      const unavailable = error instanceof ApiRequestError && error.status === 503 && error.code === 'provider_unavailable'
+      const seconds = timeout ? 1 : unavailable ? Math.min(15, 3 * 2 ** attempt) : error instanceof ApiRequestError ? error.retryAfterSeconds : null
+      if (!(error instanceof ApiRequestError) || (!timeout && !unavailable && (error.code !== 'provider_rate_limit' || error.status !== 429))
+        || seconds === null || seconds > 60 || attempt >= 6
         || Math.max(250, seconds * 1000) + 1000 >= deadline - Date.now()) throw error
       const wait = Math.max(250, seconds * 1000)
       recovery.onWait?.(Date.now() + wait)

@@ -3,6 +3,7 @@ import { MAX_QUESTION_COUNT, MIN_QUESTION_COUNT, useQuizStore } from '../store/q
 import { PERSONAS } from '../types/lesson'
 import { DIFFICULTIES } from '../types/quiz'
 import { Icon } from './Icon'
+import { lessonExplanation } from '../services/lessonText'
 
 export function LessonPanel() {
   const { currentLesson, lessonStatus, selectedPersona, status, questionCount, setQuestionCount,
@@ -22,7 +23,7 @@ export function LessonPanel() {
     </div> : <article className="lesson-body">
       <span className="lesson-persona">{persona.name}</span>
       <h3 ref={title} tabIndex={-1} className="lesson-topic">{currentLesson.title}</h3>
-      <div className="lesson-explanation">{currentLesson.explanation}</div>
+      <div className="lesson-explanation">{lessonExplanation(currentLesson.explanation)}</div>
       <section className="lesson-takeaways"><h4>Key takeaways</h4><ul>{currentLesson.key_points.map((point, index) => <li key={index}>{point}</li>)}</ul></section>
       <section className="lesson-example"><h4>Example</h4><p>{currentLesson.example}</p></section>
       <div className="question-count-control">

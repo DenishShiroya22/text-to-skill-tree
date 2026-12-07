@@ -41,9 +41,9 @@ it('bounds automatic quota retries', async () => {
   vi.useFakeTimers()
   fetchMock.mockImplementation(async () => limited('1'))
   const result = generateLessonQuiz(lesson.lesson_id, 5).catch((error) => error)
-  await vi.advanceTimersByTimeAsync(3500)
+  await vi.advanceTimersByTimeAsync(6500)
   expect(await result).toMatchObject({ status: 429 })
-  expect(fetchMock).toHaveBeenCalledTimes(4)
+  expect(fetchMock).toHaveBeenCalledTimes(7)
 })
 
 it('does not send a delayed retry after the source or tutor changes', async () => {
@@ -79,4 +79,26 @@ it('retries from the quiz screen without generating another lesson', async () =>
   expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(String(fetchMock.mock.calls[0][0])).toContain(`/lessons/${lesson.lesson_id}/quiz`)
   expect(useQuizStore.getState().currentLesson).toEqual(lesson)
+})
+
+
+it('resumes a known temporary provider outage with bounded backoff', async () => {
+  vi.useFakeTimers()
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: {
+    code: 'provider_unavailable', message: 'Service temporarily unreachable.',
+  } }), { status: 503 })).mockResolvedValueOnce(response(quizSet()))
+  const pending = generateLessonQuiz(lesson.lesson_id, 5)
+  await vi.advanceTimersByTimeAsync(2999)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(1)
+  expect((await pending).questions).toHaveLength(5)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
+it('does not retry a backend configuration error as a temporary outage', async () => {
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: {
+    code: 'missing_configuration', message: 'Configure the AI service.',
+  } }), { status: 503 }))
+  await expect(generateLessonQuiz(lesson.lesson_id, 5)).rejects.toMatchObject({ code: 'missing_configuration' })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
 })

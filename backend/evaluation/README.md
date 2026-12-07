@@ -2,7 +2,7 @@
 
 The prior pipeline sent the source straight to the model and validated count, nonempty fields, and normalized wording. It did not select learning objectives or check semantic duplicates, evidence, ambiguous choices, or difficulty. The tutor flow trusted the generated lesson as its source, so a lesson error could carry into the quiz. The grading store kept the correct option ID, which correctly prevented answer leakage, but had no material for feedback.
 
-The revised pipeline extracts concepts and objectives with exact source quotes, drafts questions by referencing numbered objectives and quotes, sends the hydrated draft to a separate solver without the key or explanations, then audits feedback against the source. One repair pass replaces only rejected questions. If an item still fails, the batch is withheld. Exact quotes and ID/count checks are deterministic; judging factual entailment, educational value, and distractor plausibility still relies on model judgment.
+The revised pipeline extracts concepts and objectives with exact source quotes, drafts questions by referencing numbered objectives and quotes, sends the hydrated draft to a separate solver without the key or explanations, then audits feedback against the source. Up to two bounded repair passes replace only rejected questions. If an item still fails, the batch is withheld. Exact quotes and ID/count checks are deterministic; judging factual entailment, educational value, and distractor plausibility still relies on model judgment.
 
 ## Reproduce
 
@@ -46,3 +46,8 @@ Provider limits affected the early blinded batch trials: two five-question compa
 After numbered evidence was introduced, a five-question medium mean/median batch passed structure validation on its first draft, but the blind solver rejected two items. A full redraft passed the blind check and was then rejected for feedback issues. That run took **59.41 s**, **9 HTTP requests** (3 rate limited), **10,302 prompt tokens** and **3,862 completion tokens**. No batch was published. This prompted the change to preserve questions that already passed both checks and replace only those rejected.
 
 With selective repair in place, a five-question easy [backup-strategy batch](batch-backups.json) passed both automated checks in **14.08 s**, with **5 HTTP requests** (1 rate limited), **5,994 prompt tokens** and **1,839 completion tokens**. Manual review [scored every item](batch-backups-scores.csv). Four items had a recognizable correct option, but question 5 conflated restoring the incremental chain with a separate differential restore. The reviewer missed that ambiguity. The review prompt was tightened to explicitly try to defend each distractor under any reasonable interpretation; this sample predates that wording. A live pass therefore shows the batch workflow can complete, not that the final model reliably rejects all ambiguous items. The available results do not establish a broad accuracy or completion-rate improvement across all ten passages.
+
+
+## Website inspection — 2026-12-07
+
+The latest [inspection record](WEBSITE_INSPECTION_2026-12-07.md) separates repaired engineering behavior, captured-batch diagnostics and incomplete live website trials. No completed batch or educational acceptance claim is inferred from the automated tests.

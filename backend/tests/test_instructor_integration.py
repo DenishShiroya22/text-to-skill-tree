@@ -96,9 +96,7 @@ def mock_sdk(handler):
                                 )
                         for plan in data.get("planned_questions", []):
                             if "evidence_ids" in plan:
-                                plan["supporting_concept_ids"] = [
-                                    i for i in plan.pop("evidence_ids") if i != plan["concept_id"]
-                                ]
+                                plan.pop("evidence_ids")
                         content = json.dumps(data)
                     except (ValueError, KeyError, TypeError):
                         pass
@@ -129,16 +127,19 @@ async def test_real_instructor_and_sdk_validate_quiz():
     def handler(request):
         body = json.loads(request.content)
         requests.append(body)
-        assert body["model"] == "openai/gpt-oss-20b"
+        assert body["model"] == "openai/gpt-oss-120b"
         assert body["temperature"] == (0 if len(requests) >= 3 else 0.2)
-        assert body["reasoning_effort"] == "low"
+        assert body["reasoning_effort"] == ("medium" if len(requests) == 2 else "low")
         assert body["response_format"]["type"] == "json_object"
         assert SOURCE in str(body["messages"])
         return httpx.Response(200, json=completion(provider_json(outputs.pop(0), body)))
 
-    generated = await run_with_transport(handler)
+    generated = await run_with_transport(
+        handler, Settings(_env_file=None, groq_api_key="test-only")
+    )
     assert [q.question for q in generated.questions] == [
-        q.question for q in draft_payload(5).questions
+        "Choose the answer supported by the notes. " + q.question
+        for q in draft_payload(5).questions
     ]
     assert generated.analysis is not None
     assert len(requests) == 4

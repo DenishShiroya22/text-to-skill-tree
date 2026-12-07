@@ -27,11 +27,19 @@ def digest(value) -> str:
 
 
 @dataclass
+class StructuralRetry:
+    attempts: int = 0
+    hints: list[dict] | None = None
+    max_tokens: int | None = None
+
+
+@dataclass
 class Checkpoint:
     created_at: float
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     responses: dict[str, BaseModel] = field(default_factory=dict)
     orders: dict[str, list[int]] = field(default_factory=dict)
+    retries: dict[str, StructuralRetry] = field(default_factory=dict)
     requests: int = 0
 
 
@@ -83,7 +91,11 @@ def resume_assessment(function):
                 finally:
                     current_checkpoint.reset(token)
         except AppError as error:
-            if error.code not in {"provider_rate_limit", "provider_timeout"}:
+            if error.code not in {
+                "provider_rate_limit",
+                "provider_timeout",
+                "provider_unavailable",
+            }:
                 llm.checkpoints.discard(key, checkpoint)
             raise
         except TimeoutError:

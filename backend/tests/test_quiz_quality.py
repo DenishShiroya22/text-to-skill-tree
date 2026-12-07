@@ -108,10 +108,12 @@ async def test_independent_review_repairs_before_publishing(quality_client, bad_
         response = await client.post("/api/quiz/generate/single", json={"text": SOURCE})
     assert response.status_code == 200
     assert len(app.state.quiz_store._quizzes) == 1
-    assert response.json()["question"] == fixed.questions[0].question
+    assert response.json()["question"] == (
+        "Choose the answer supported by the notes. " + fixed.questions[0].question
+    )
     assert len(calls) == 6
     review_input = json.loads(calls[2]["messages"][1]["content"])
-    assert review_input["original_notes"] == SOURCE
+    assert review_input["original_notes"] == [{"id": 1, "text": SOURCE}]
     assert "correct_option_id" not in review_input["questions"][0]
     assert "explanation" not in review_input["questions"][0]
     assert all("rationale" not in option for option in review_input["questions"][0]["options"])
@@ -120,6 +122,8 @@ async def test_independent_review_repairs_before_publishing(quality_client, bad_
 
 async def test_retry_exhaustion_does_not_publish_any_questions(quality_client):
     app, client = quality_client
+    app.state.llm_service.settings.assessment_max_attempts = 2
+    app.state.llm_service.settings.assessment_repair_rounds = 1
     rejected = review_payload(5)
     rejected.reviews[2].issues = ["ambiguity"]
     rejected.reviews[2].repair = "Fix the ambiguous premise."
@@ -177,7 +181,10 @@ async def test_repairs_only_failed_items_and_preserves_accepted_order(quality_cl
     assert len(repaired_input["accepted_stems"]) == 4
     expected = [item.question for item in first.questions]
     expected[2] = fixed.questions[0].question
-    assert [item["question"] for item in response.json()["questions"]] == expected
+    assert [
+        item["question"].removeprefix("Choose the answer supported by the notes. ")
+        for item in response.json()["questions"]
+    ] == expected
 
 
 async def test_feedback_rejection_blocks_otherwise_correct_question(quality_client):
@@ -300,3 +307,47 @@ async def test_short_rate_limit_is_retried_without_restarting_pipeline(quality_c
     assert response.status_code == 200
     assert attempts == 6
     assert len(calls) == 4
+
+
+async def test_second_repair_keeps_four_verified_questions(quality_client):
+    app, client = quality_client
+    original = draft_payload(5)
+    rejected = review_payload(5)
+    rejected.reviews[2].issues = ["ambiguity"]
+    rejected.reviews[2].repair = "State the initial condition explicitly."
+    first_fix = draft_payload()
+    first_fix.questions[0].question = "Which update follows the stated loss-reduction rule?"
+    still_rejected = review_payload()
+    still_rejected.reviews[0].issues = ["ambiguity"]
+    still_rejected.reviews[0].repair = "Ask about the direction explicitly."
+    final_fix = draft_payload()
+    final_fix.questions[0].question = "Which parameter direction is supported by the stated rule?"
+    outputs = [
+        analysis_payload(),
+        original,
+        rejected,
+        feedback_review_payload(4),
+        first_fix,
+        still_rejected,
+        final_fix,
+        review_payload(),
+        feedback_review_payload(),
+    ]
+    calls = []
+    with patch(
+        "app.services.llm_service.AsyncGroq", side_effect=mock_sdk(transport_for(outputs, calls))
+    ):
+        response = await client.post("/api/quiz/generate", json={"text": SOURCE})
+    assert response.status_code == 200
+    assert len(app.state.quiz_store._quizzes) == 5
+    assert len(calls) == 9
+    for call in (calls[4], calls[6]):
+        data = json.loads(call["messages"][1]["content"])
+        assert data["question_count"] == 1
+        assert len(data["accepted_stems"]) == 4
+    expected = [q.question for q in original.questions]
+    expected[2] = final_fix.questions[0].question
+    assert [
+        q["question"].removeprefix("Choose the answer supported by the notes. ")
+        for q in response.json()["questions"]
+    ] == expected

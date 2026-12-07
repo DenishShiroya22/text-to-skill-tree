@@ -462,9 +462,9 @@ async def test_complete_lesson_journey_real_instructor(persona, is_correct, coun
             ]
         else:
             data = json.loads(body["messages"][1]["content"])
-            assert data["original_notes"] == SOURCE
+            assert data["original_notes"] == (SOURCE if stage == 3 else [{"id": 1, "text": SOURCE}])
             if stage == 4:
-                assert data["studied_lesson"] == lesson.as_quiz_source()
+                assert "studied_lesson" not in data
             if stage == 3:
                 assert data["studied_objectives"]
             if stage == 3:

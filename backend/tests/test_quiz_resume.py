@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.errors import AppError
 from app.schemas.quiz_quality import EvidenceBlueprint
-from app.services.assessment_checkpoint import Checkpoints
+from app.services.assessment_checkpoint import Checkpoints, current_checkpoint
 from app.services.assessment_rules import source_passages
 from app.services.llm_service import LLMService
 from app.services.provider_limits import ProviderWindow
@@ -25,7 +25,10 @@ from tests.test_instructor_integration import completion, mock_sdk
 
 
 @pytest.mark.parametrize("interrupted", [1, 2, 3])
-async def test_short_limit_resumes_validated_stages_without_repeating_requests(interrupted):
+@pytest.mark.parametrize("failure_status", [429, 503])
+async def test_short_limit_resumes_validated_stages_without_repeating_requests(
+    interrupted, failure_status
+):
     app, client = await live_client(
         Settings(_env_file=None, groq_api_key="test-only", provider_rate_retries=0)
     )
@@ -41,7 +44,7 @@ async def test_short_limit_resumes_validated_stages_without_repeating_requests(i
         if completed == interrupted and not paused:
             paused = True
             return httpx.Response(
-                429, headers={"retry-after": "27"}, json={"error": {"message": "TPM"}}
+                failure_status, headers={"retry-after": "27"}, json={"error": {"message": "TPM"}}
             )
         output = outputs[completed]
         completed += 1
@@ -50,7 +53,7 @@ async def test_short_limit_resumes_validated_stages_without_repeating_requests(i
     async with client:
         with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(handler)):
             first = await client.post("/api/quiz/generate/single", json={"text": SOURCE})
-            assert first.status_code == 429
+            assert first.status_code == failure_status
             assert len(calls) == interrupted + 1
             assert not app.state.quiz_store._quizzes
             assert len(app.state.llm_service.checkpoints.items) == 1
@@ -58,7 +61,7 @@ async def test_short_limit_resumes_validated_stages_without_repeating_requests(i
                 window.blocked_until = 0
             second = await client.post("/api/quiz/generate/single", json={"text": SOURCE})
     assert second.status_code == 200
-    assert len(calls) == 5  # Four successful stages and the one actual 429.
+    assert len(calls) == 5  # Four successful stages and the one transient failure.
     assert not app.state.llm_service.checkpoints.items
     assert "correct_option_id" not in second.text and "explanation" not in second.text
 
@@ -161,7 +164,6 @@ def test_indexed_evidence_is_exact_and_unknown_ids_are_rejected():
         concept["evidence_id"] = 1
     for plan in data["planned_questions"]:
         plan.pop("evidence_ids")
-        plan["supporting_concept_ids"] = []
     context = {"source": SOURCE, "passages": [SOURCE], "count": 1}
     wire = EvidenceBlueprint.model_validate(data, context=context)
     assert wire.hydrate(context).concepts[0].evidence == SOURCE
@@ -246,3 +248,177 @@ async def test_structural_retry_keeps_constraints_without_replaying_rejected_out
     assert '"field": ["value"]' in retry[0]["content"]
     assert "int_type" in retry[0]["content"]
     assert retry[1]["content"] == "1"
+
+
+@pytest.mark.parametrize("resume_valid", [True, False])
+async def test_structural_correction_and_retry_bound_survive_provider_cooldown(resume_valid):
+    from tests.test_assessment_reliability import NumberResult
+
+    service = LLMService(
+        Settings(_env_file=None, groq_api_key="test-only", provider_max_wait_seconds=0)
+    )
+    checkpoint = service.checkpoints.get("paused-review")
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        if len(calls) == 2:
+            return httpx.Response(429, headers={"retry-after": "27"}, json={"error": {}})
+        valid = len(calls) == 3 and resume_valid
+        return httpx.Response(200, json=completion('{"value":1}' if valid else '{"value":"bad"}'))
+
+    token = current_checkpoint.set(checkpoint)
+    try:
+        with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(handler)):
+            with pytest.raises(AppError) as limited:
+                await service._create(NumberResult, "Return a number.", "1", 100, stage="review")
+            assert limited.value.code == "provider_rate_limit"
+            for window in service._windows.values():
+                window.blocked_until = 0
+            if resume_valid:
+                result = await service._create(
+                    NumberResult, "Return a number.", "1", 100, stage="review"
+                )
+                assert result.value == 1
+                assert not checkpoint.retries
+            else:
+                with pytest.raises(AppError) as invalid:
+                    await service._create(
+                        NumberResult, "Return a number.", "1", 100, stage="review"
+                    )
+                assert invalid.value.code == "invalid_quiz"
+    finally:
+        current_checkpoint.reset(token)
+    assert len(calls) == 3
+    assert calls[2]["messages"] == calls[1]["messages"]
+    assert "validation constraints" in calls[2]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize("recovers", [True, False])
+async def test_truncated_output_has_one_bounded_larger_retry(recovers):
+    from tests.test_assessment_reliability import NumberResult
+
+    service = LLMService(Settings(_env_file=None, groq_api_key="test-only"))
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        data = completion('{"value":1}')
+        if len(calls) == 1 or not recovers:
+            data["choices"][0]["finish_reason"] = "length"
+        return httpx.Response(200, headers={"x-ratelimit-limit-tokens": "3000"}, json=data)
+
+    with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(handler)):
+        if recovers:
+            assert (await service._create(NumberResult, "Return a number.", "1", 1000)).value == 1
+        else:
+            with pytest.raises(AppError) as error:
+                await service._create(NumberResult, "Return a number.", "1", 1000)
+            assert error.value.code == "provider_output_truncated"
+    assert len(calls) == 2
+    assert calls[0]["max_tokens"] < calls[1]["max_tokens"] <= 3000 - 10 - 256
+
+
+async def test_truncated_retry_cannot_exceed_configured_output_ceiling():
+    from tests.test_assessment_reliability import NumberResult
+
+    service = LLMService(
+        Settings(_env_file=None, groq_api_key="test-only", assessment_max_output_tokens=1000)
+    )
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        data = completion('{"value":1}')
+        data["choices"][0]["finish_reason"] = "length"
+        return httpx.Response(200, json=data)
+
+    with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(handler)):
+        with pytest.raises(AppError) as error:
+            await service._create(NumberResult, "Return a number.", "1", 1000)
+    assert error.value.code == "provider_output_truncated"
+    assert len(calls) == 1
+
+
+async def test_larger_truncated_output_retry_survives_rate_limit():
+    from tests.test_assessment_reliability import NumberResult
+
+    service = LLMService(
+        Settings(_env_file=None, groq_api_key="test-only", provider_max_wait_seconds=0)
+    )
+    checkpoint = service.checkpoints.get("truncated-review")
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        if len(calls) == 2:
+            return httpx.Response(429, headers={"retry-after": "27"}, json={"error": {}})
+        data = completion('{"value":1}')
+        if len(calls) == 1:
+            data["choices"][0]["finish_reason"] = "length"
+        return httpx.Response(200, json=data)
+
+    token = current_checkpoint.set(checkpoint)
+    try:
+        with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(handler)):
+            with pytest.raises(AppError) as error:
+                await service._create(NumberResult, "Return a number.", "1", 100, stage="review")
+            assert error.value.code == "provider_rate_limit"
+            for window in service._windows.values():
+                window.blocked_until = 0
+            result = await service._create(
+                NumberResult, "Return a number.", "1", 100, stage="review"
+            )
+            assert result.value == 1
+    finally:
+        current_checkpoint.reset(token)
+    assert [call["max_tokens"] for call in calls] == [100, 2148, 2148]
+
+
+async def test_pacing_includes_reserved_output_tokens():
+    from unittest.mock import AsyncMock
+
+    from tests.test_assessment_reliability import NumberResult
+
+    service = LLMService(Settings(_env_file=None, groq_api_key="test-only"))
+    window = ProviderWindow()
+    window.observe(200, {"remaining_tokens": 0, "limit_tokens": 8000})
+    service._windows[service.settings.groq_model] = window
+    sleep = AsyncMock()
+    with (
+        patch("app.services.llm_service.asyncio.sleep", sleep),
+        patch(
+            "app.services.llm_service.AsyncGroq",
+            side_effect=mock_sdk(lambda _: httpx.Response(200, json=completion('{"value":1}'))),
+        ),
+    ):
+        await service._create(NumberResult, "Return a number.", "1", 1000)
+    assert sleep.await_args.args[0] >= 7.4
+
+
+@pytest.mark.parametrize("artifact", ["quiz", "lesson"])
+async def test_request_larger_than_minute_bucket_does_not_enter_retry_loop(artifact):
+    from tests.test_assessment_reliability import NumberResult
+
+    service = LLMService(Settings(_env_file=None, groq_api_key="test-only"))
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(
+            429,
+            headers={"retry-after": "1"},
+            json={"error": {"message": "TPM: Limit 8000, Used 0, Requested 10000"}},
+        )
+
+    from app.schemas.lesson import LessonSchema
+
+    model = LessonSchema if artifact == "lesson" else NumberResult
+    with patch("app.services.llm_service.AsyncGroq", side_effect=mock_sdk(handler)):
+        with pytest.raises(AppError) as error:
+            await service._create(model, "Return a response.", "1", 1000)
+    assert error.value.code == "assessment_request_too_large"
+    assert f"This {artifact}" in error.value.message
+    assert ("fewer questions" in error.value.message) is (artifact == "quiz")
+    assert error.value.retry_after is None
+    assert len(calls) == 1

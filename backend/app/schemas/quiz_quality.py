@@ -275,10 +275,6 @@ class OptionCheck(StrictModel):
     def check_evidence(self, info: ValidationInfo) -> Self:
         if self.evidence_quote:
             check_quotes([self.evidence_quote], info)
-        if self.verdict == "entailed" and (not self.evidence_quote or self.missing_assumptions):
-            raise ValueError(
-                "Entailed options require exact source evidence and no missing assumptions"
-            )
         return self
 
 
@@ -287,9 +283,24 @@ class QuestionReview(StrictModel):
     defensible_option_ids: list[OptionId] = Field(max_length=4)
     issues: list[ReviewIssue] = Field(max_length=11)
     repair: Detail | None = None
-    actual_cognitive_level: CognitiveLevel
-    actual_difficulty: Difficulty
-    justification: Detail
+    justification: Detail = Field(
+        description="Describe the task operation and source support before classifying it."
+    )
+    actual_cognitive_level: CognitiveLevel = Field(
+        description=(
+            "Classify the operation required: remember retrieves a standalone fact; understand "
+            "explains a cause or relationship; apply uses a rule in a concrete new case; "
+            "analyze diagnoses interacting factors. A source-grounded answer is not automatically "
+            "remember: every valid answer must be source-grounded."
+        )
+    )
+    actual_difficulty: Difficulty = Field(
+        description=(
+            "Easy is recall or direct comprehension of one relationship; medium connects facts "
+            "in an explanation, comparison or short transfer; hard requires multiple connected "
+            "reasoning steps. Judge task complexity separately from cognitive type and familiarity."
+        )
+    )
     scores: QualityScores
     option_checks: list[OptionCheck] = Field(min_length=4, max_length=4)
 
@@ -299,8 +310,6 @@ class QuestionReview(StrictModel):
             raise ValueError("Audit every option exactly once")
         if len(set(self.defensible_option_ids)) != len(self.defensible_option_ids):
             raise ValueError("Do not repeat option IDs")
-        if (self.issues or len(self.defensible_option_ids) != 1) and not self.repair:
-            raise ValueError("Explain what to fix when the question fails")
         return self
 
 
@@ -325,10 +334,6 @@ class FeedbackReview(StrictModel):
     def validate_support(self, info: ValidationInfo) -> Self:
         if self.evidence_quote:
             check_quotes([self.evidence_quote], info)
-        if not self.repair and (
-            not self.answer_supported or not self.claims_supported or not self.evidence_quote
-        ):
-            raise ValueError("Unsupported answers or feedback require repair")
         return self
 
 
@@ -346,7 +351,9 @@ class PlannedQuestion(StrictModel):
 class AssessmentBlueprint(ContentAnalysisSchema):
     supported_question_count: int = Field(ge=0, le=MAX_QUESTION_COUNT)
     planned_questions: list[PlannedQuestion] = Field(max_length=MAX_QUESTION_COUNT)
-    adaptation_reason: Short | None
+    adaptation_reason: Short | None = Field(
+        description="Explain source limitations if deviating from cognitive_slots; otherwise null."
+    )
 
     @model_validator(mode="after")
     def valid_plan(self, info: ValidationInfo) -> Self:
@@ -425,7 +432,6 @@ IndexedPlan = create_model(
         for name, field in PlannedQuestion.model_fields.items()
         if name != "evidence_ids"
     },
-    supporting_concept_ids=(list[ConceptId], Field(default_factory=list, max_length=2)),
 )
 
 
@@ -441,8 +447,9 @@ class _EvidenceBlueprint(StrictModel):
             concepts.append({**item, "evidence": passages[index - 1]})
         data["concepts"] = concepts
         for plan in data["planned_questions"]:
-            supporting = plan.pop("supporting_concept_ids")
-            plan["evidence_ids"] = list(dict.fromkeys([plan["concept_id"], *supporting]))
+            # Each task starts from its primary concept's exact evidence. Full
+            # source context remains available to drafting and independent review.
+            plan["evidence_ids"] = [plan["concept_id"]]
         return AssessmentBlueprint.model_validate(data, context=context)
 
     @model_validator(mode="after")
@@ -476,15 +483,86 @@ class FeedbackReviewSchema(StrictModel):
         return self
 
 
+class _ReferencedEvidence(StrictModel):
+    """Typed sentence IDs on the wire, exact source quotes in the validated model."""
+
+    @classmethod
+    def model_json_schema(cls, *args, **kwargs):
+        schema = super().model_json_schema(*args, **kwargs)
+
+        def rewrite(node):
+            if isinstance(node, dict):
+                fields = node.get("properties", {})
+                if "evidence_quote" in fields:
+                    fields.pop("evidence_quote")
+                    fields["evidence_id"] = {
+                        "anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}],
+                        "description": "Exact original_notes sentence ID; null if unsupported.",
+                    }
+                    node["required"] = [
+                        "evidence_id" if key == "evidence_quote" else key
+                        for key in node.get("required", [])
+                    ]
+                for value in node.values():
+                    rewrite(value)
+            elif isinstance(node, list):
+                for value in node:
+                    rewrite(value)
+
+        rewrite(schema)
+        return schema
+
+    @model_validator(mode="before")
+    @classmethod
+    def resolve_evidence(cls, data, info: ValidationInfo):
+        if not isinstance(data, dict) or not isinstance(data.get("reviews"), list):
+            return data
+        data = deepcopy(data)
+        passages = (info.context or {}).get("passages", [])
+        for review in data["reviews"]:
+            if not isinstance(review, dict):
+                continue
+            checks = review.get("option_checks", [review])
+            if not isinstance(checks, list):
+                continue
+            for check in checks:
+                if not isinstance(check, dict) or "evidence_id" not in check:
+                    continue
+                index = check.pop("evidence_id")
+                if index is not None and (
+                    type(index) is not int or not 1 <= index <= len(passages)
+                ):
+                    raise ValueError("Use an evidence passage ID supplied by the application")
+                check["evidence_quote"] = passages[index - 1] if index is not None else None
+        return data
+
+
+class ReferencedQuizReview(_ReferencedEvidence, QuizReviewSchema):
+    pass
+
+
+class ReferencedFeedbackReview(_ReferencedEvidence, FeedbackReviewSchema):
+    pass
+
+
 @lru_cache(maxsize=84)
 def counted_model[
-    BatchModel: (DraftSelectionBatch, PlannedDraftBatch, QuizReviewSchema, FeedbackReviewSchema)
+    BatchModel: (
+        DraftSelectionBatch,
+        PlannedDraftBatch,
+        QuizReviewSchema,
+        FeedbackReviewSchema,
+        ReferencedQuizReview,
+        ReferencedFeedbackReview,
+    )
 ](base: type[BatchModel], count: int) -> type[BatchModel]:
     name, item = {
         DraftSelectionBatch: ("questions", DraftSelection),
         PlannedDraftBatch: ("questions", PlannedDraft),
         QuizReviewSchema: ("reviews", QuestionReview),
         FeedbackReviewSchema: ("reviews", FeedbackReview),
+        ReferencedQuizReview: ("reviews", QuestionReview),
+        ReferencedFeedbackReview: ("reviews", FeedbackReview),
     }[base]
     return create_model(
         f"{base.__name__}{count}",

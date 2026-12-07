@@ -25,6 +25,17 @@ async function startLesson() {
 const answerOptions = () => within(screen.getByRole('group', { name: 'Answer options' })).getAllByRole('radio')
 
 describe('personalized learning', () => {
+  it('shows teaching prose without repeated sections or internal source flags', async () => {
+    fetchMock.mockResolvedValueOnce(response({ ...lesson, explanation:
+      `${lesson.explanation}\n\nSource sufficient: true\n\nKey takeaways:\nRepeated takeaway`,
+    }))
+    await startLesson()
+    expect(screen.getByText(lesson.explanation)).toBeVisible()
+    expect(screen.queryByText(/Source sufficient/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Repeated takeaway/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Key takeaways' })).toBeVisible()
+  })
+
   it('renders two teaching styles, defaults to Gen Z, and sends the selected persona', async () => {
     fetchMock.mockResolvedValueOnce(response({ ...lesson, persona: 'socratic_professor' }))
     const user = await learningInput()
@@ -166,7 +177,7 @@ describe('personalized learning', () => {
 
   it('keeps the lesson available after a failed quiz request', async () => {
     fetchMock.mockResolvedValueOnce(response(lesson))
-      .mockResolvedValueOnce(response({ error: { code: 'provider_unavailable', message: 'Please try again.' } }, 503))
+      .mockResolvedValueOnce(response({ error: { code: 'invalid_quiz', message: 'Please try again.' } }, 502))
       .mockResolvedValueOnce(response(quizSet()))
     const user = await startLesson()
     await user.click(screen.getByRole('button', { name: 'Take Quiz' }))

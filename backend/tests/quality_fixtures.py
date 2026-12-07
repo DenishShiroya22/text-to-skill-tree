@@ -74,9 +74,7 @@ def provider_json(payload, body=None):
                     (item["id"] for item in passages if item["text"] == quote), len(passages) + 1
                 )
             for plan in data["planned_questions"]:
-                plan["supporting_concept_ids"] = [
-                    i for i in plan.pop("evidence_ids") if i != plan["concept_id"]
-                ]
+                plan.pop("evidence_ids")
         return json.dumps(data)
     if isinstance(payload, QuizDraftBatch):
         plans = request.get("plans") or [{"plan_id": i + 1} for i in range(len(payload.questions))]
@@ -133,6 +131,21 @@ def provider_json(payload, body=None):
             }
             for check in item["option_checks"]:
                 check["id"] = mapping[check["id"]]
+    if isinstance(payload, (QuizReviewSchema, FeedbackReviewSchema)) and isinstance(
+        request.get("original_notes"), list
+    ):
+        passages = request["original_notes"]
+        for review in data["reviews"]:
+            for check in review.get("option_checks", [review]):
+                quote = check.pop("evidence_quote")
+                check["evidence_id"] = (
+                    next(
+                        (item["id"] for item in passages if item["text"] == quote),
+                        len(passages) + 1,
+                    )
+                    if quote
+                    else None
+                )
     return json.dumps(data)
 
 

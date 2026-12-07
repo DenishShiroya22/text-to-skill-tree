@@ -79,8 +79,8 @@ def evidence_context(source: str, quotes: list[str]) -> str:
 def source_passages(source: str) -> list[str]:
     """Partition all notes into exact, bounded source spans; never invent a quotation."""
     passages = []
-    for paragraph in re.split(r"\n\s*\n", source):
-        remainder = paragraph.strip()
+    for sentence in re.split(r"\n\s*\n|(?<=[.!?])\s+", source):
+        remainder = sentence.strip()
         while remainder:
             end = len(remainder) if len(remainder) <= 480 else remainder.rfind(" ", 0, 480)
             if end <= 0:
@@ -103,6 +103,8 @@ def allocate_levels(count: int, weights: list[int]) -> dict[CognitiveLevel, int]
 
 
 def similar(a: str, b: str) -> bool:
+    a = a.removeprefix("Choose the answer supported by the notes. ")
+    b = b.removeprefix("Choose the answer supported by the notes. ")
     left, right = normalized(a), normalized(b)
     # Strip numbering: changing a suffix is not a different assessment task.
     left = re.sub(r"\s*\(?\s*\d+\s*\)?\s*$", "", left)
@@ -128,6 +130,28 @@ def similar(a: str, b: str) -> bool:
         return False
     jaccard = len(tokens_a & tokens_b) / len(tokens_a | tokens_b)
     return jaccard >= 0.82 and SequenceMatcher(None, left, right).ratio() >= 0.85
+
+
+def source_support_task(question: str) -> bool:
+    """Only explicit positive support-selection tasks use a closed-source criterion."""
+    if question.startswith("Choose the answer supported by the notes. "):
+        return True
+    return bool(
+        re.search(
+            r"\bwhich (?:statement|explanation|conclusion|prediction)"
+            r"(?: about [^?]{1,120})? is (?:directly )?supported by (?:the |your |these )?"
+            r"(?:notes|passage)\s*\?\s*$",
+            question,
+            re.I,
+        )
+    )
+
+
+def scope_question(question: str) -> str:
+    prefix = "Choose the answer supported by the notes. "
+    if source_support_task(question) or len(prefix + question) > 500:
+        return question
+    return prefix + question
 
 
 def deterministic_issues(

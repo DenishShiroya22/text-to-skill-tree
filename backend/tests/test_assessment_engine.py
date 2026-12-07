@@ -211,7 +211,11 @@ async def test_blind_solver_receives_shuffled_relabelled_options_without_private
             ):
                 response = await client.post("/api/quiz/generate/single", json={"text": SOURCE})
     assert response.status_code == 200
-    question = json.loads(calls[2]["messages"][1]["content"])["questions"][0]
+    review_input = json.loads(calls[2]["messages"][1]["content"])
+    question = review_input["questions"][0]
+    assert review_input["rubric_targets"][0]["cognitive_level"] == "understand"
+    assert review_input["rubric_targets"][0]["difficulty"] == "medium"
+    assert "correct_option_id" not in json.dumps(review_input)
     assert set(question) == {"question_number", "question", "options"}
     assert question["options"][0] == {"id": "A", "text": "Ignore the gradient."}
     assert question["options"][2]["text"] == "Follow the negative gradient."
@@ -364,7 +368,10 @@ async def test_unknown_or_invalid_assessment_ids(client, reference, expected):
 
 async def test_optional_verifier_is_used_only_for_review_stages():
     settings = Settings(
-        _env_file=None, groq_api_key="test-only", groq_verifier_model="openai/gpt-oss-120b"
+        _env_file=None,
+        groq_api_key="test-only",
+        groq_model="openai/gpt-oss-20b",
+        groq_verifier_model="openai/gpt-oss-120b",
     )
     app, client = await live_client(settings)
     calls = []

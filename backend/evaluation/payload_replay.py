@@ -50,9 +50,7 @@ async def worker(data):
                         note["id"] for note in notes if note["text"] == quote
                     )
                 for plan in result["planned_questions"]:
-                    plan["supporting_concept_ids"] = [
-                        i for i in plan.pop("evidence_ids") if i != plan["concept_id"]
-                    ]
+                    plan.pop("evidence_ids")
         if index == 2:
             for review, question in zip(
                 result["reviews"],
